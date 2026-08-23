@@ -25,6 +25,8 @@ public sealed class MarkdownRendererTests
         Assert.Contains("checkbox", result.HtmlBody, StringComparison.OrdinalIgnoreCase);
         Assert.Single(result.TocItems);
         Assert.Equal("Tasks", result.TocItems[0].Title);
+        Assert.Contains("<h1 id=\"tasks\">", result.HtmlBody, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("id=\"tasks\" id=\"tasks\"", result.HtmlBody, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
