@@ -2,9 +2,14 @@
 
 [![CI](https://github.com/openza/reader/actions/workflows/ci.yml/badge.svg)](https://github.com/openza/reader/actions/workflows/ci.yml)
 
-Openza Reader is a native Markdown reader for Windows, built with WinUI 3, WebView2, and MSIX packaging. It opens `.md` and `.markdown` files from File Explorer, renders them with local assets, and stays focused on a modern Windows reading experience.
+Openza Reader is a read-only Markdown reader with a shared portable rendering and security core. Windows uses native WinUI 3, WebView2, and MSIX packaging; the Linux prototype uses Avalonia and the system WebKitGTK runtime.
 
 > Status: Openza Reader is live on the Microsoft Store. Developers can also build and run it from source.
+
+| App | Platform | Presentation and renderer |
+| --- | --- | --- |
+| `Openza.Reader` | Windows production app | WinUI 3 and Microsoft WebView2 |
+| `Openza.Reader.Avalonia` | Linux prototype | Avalonia 12 and Avalonia.Controls.WebView with WebKitGTK |
 
 User guide: [solanky.dev/openza/reader](https://solanky.dev/openza/reader/)
 
@@ -44,6 +49,27 @@ You can install the required WinUI development workload with Microsoft's winget 
 winget configure -f https://aka.ms/winui-config
 ```
 
+### Ubuntu prototype
+
+The Linux host shares Markdown parsing, sanitization, HTML generation, contents extraction, document statistics, and security behavior through `Openza.Reader.Core`. Install the .NET 10 SDK and WebKitGTK 4.1:
+
+```bash
+sudo apt update
+sudo apt install dotnet-sdk-10.0 libwebkit2gtk-4.1-0
+```
+
+Build, test, and run it with:
+
+```bash
+dotnet restore src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj
+dotnet restore src/Openza.Reader.Tests/Openza.Reader.Tests.csproj
+dotnet build src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj -c Debug --no-restore
+dotnet test src/Openza.Reader.Tests/Openza.Reader.Tests.csproj -c Release --no-restore
+dotnet run --project src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj -- README.md
+```
+
+The Linux prototype uses native WebKitGTK scrolling and rendering, fragment-based contents navigation, and the script-free managed highlighter for search. Linux packaging and KDE validation are not complete yet.
+
 ## Development
 
 ```powershell
@@ -58,7 +84,7 @@ GitHub Releases record source snapshots and release notes. Microsoft Store remai
 
 ## Security Posture
 
-Markdown is rendered as untrusted content. Raw HTML is disabled, WebView2 host objects and web messages are disabled, app navigation is intercepted, and external links are launched through the Windows shell instead of inside the embedded WebView. Remote images can be blocked from Settings.
+Markdown is rendered as untrusted content. Raw HTML is disabled, generated documents use a restrictive app-owned shell, app navigation is intercepted, and external links open through the platform shell instead of inside the embedded WebView. WebView2 host objects and web messages remain disabled on Windows. Remote images can be blocked from Settings.
 
 See [SECURITY.md](SECURITY.md) and [docs/security.md](docs/security.md) for reporting and implementation details.
 
