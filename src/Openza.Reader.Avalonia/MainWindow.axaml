@@ -20,6 +20,7 @@
         <Border
             x:Name="HeaderBar"
             Grid.Row="0"
+            ZIndex="10"
             Background="{DynamicResource ThemeControlLowBrush}"
             BorderBrush="{DynamicResource ThemeBorderLowBrush}"
             BorderThickness="0,0,0,1">
@@ -43,6 +44,7 @@
         <Border
             x:Name="CommandBar"
             Grid.Row="1"
+            ZIndex="10"
             Padding="12,8"
             Background="{DynamicResource ThemeControlLowBrush}"
             BorderBrush="{DynamicResource ThemeBorderLowBrush}"
@@ -74,6 +76,7 @@
         <Border
             x:Name="MessageBar"
             Grid.Row="2"
+            ZIndex="11"
             Margin="16,8,16,0"
             Padding="12,8"
             Background="{DynamicResource SystemControlBackgroundAccentBrush}"
@@ -85,7 +88,7 @@
             </Grid>
         </Border>
 
-        <Grid x:Name="ContentRoot" Grid.Row="3" Margin="0,8,0,0" ColumnDefinitions="Auto,*">
+        <Grid x:Name="ContentRoot" Grid.Row="3" Margin="0,8,0,0" ColumnDefinitions="Auto,*" ClipToBounds="True">
             <Border
                 x:Name="TocPane"
                 Grid.Column="0"
@@ -108,7 +111,7 @@
             </Border>
 
             <Grid Grid.Column="1">
-                <Grid x:Name="DocumentHost" ColumnDefinitions="*,Auto,*" IsVisible="False">
+                <Grid x:Name="DocumentHost" ColumnDefinitions="*,Auto,*" IsVisible="False" ClipToBounds="True">
                     <TextBox
                         x:Name="RawMarkdown"
                         Grid.Column="0"
