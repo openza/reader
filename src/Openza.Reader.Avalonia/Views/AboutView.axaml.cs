@@ -18,7 +18,7 @@ public sealed partial class AboutView : UserControl
         VersionText.Text = version is null ? "Development build" : $"Version {version.Major}.{version.Minor}.{version.Build}";
     }
 
-    private void OnDocumentationClicked(object? sender, RoutedEventArgs e) => Request("https://solanky.dev/openza/reader/");
+    private void OnDocumentationClicked(object? sender, RoutedEventArgs e) => Request("https://openza.org/reader/");
 
     private void OnSourceClicked(object? sender, RoutedEventArgs e) => Request("https://github.com/openza/reader");
 

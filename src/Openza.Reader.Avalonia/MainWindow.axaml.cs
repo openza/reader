@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     private ReaderPreferences _preferences;
     private string? _currentFilePath;
     private Uri? _currentHtmlUri;
+    private Uri? _loadedDocumentUri;
     private MarkdownRenderResult? _currentRenderResult;
     private string _renderedHtmlBody = string.Empty;
     private string _lastSearchQuery = string.Empty;
@@ -58,8 +59,13 @@ public sealed partial class MainWindow : Window
     public MainWindow(string[] launchArguments)
     {
         InitializeComponent();
+        if (OperatingSystem.IsLinux())
+        {
+            // Reader is tested against WebKitGTK; do not fall back to WPE WebKit.
+            ReaderWebView.AdapterPreference = [WebViewAdapterType.WebKitGtk];
+        }
         var cacheRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
             "Openza",
             "Reader");
         _htmlDocumentStore = new TempHtmlDocumentStore(cacheRoot);
@@ -425,39 +431,45 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void NavigateToTocSelection()
+    private async void NavigateToTocSelection()
     {
         if (TocList.SelectedItem is not TocItemView item
             || !ReaderWebView.IsVisible
+            || !_webViewNavigationReady
             || _currentHtmlUri is null)
         {
             return;
         }
 
-        var builder = new UriBuilder(_currentHtmlUri)
+        // Scroll inside the loaded page instead of navigating to a fragment URL.
+        // Fragment navigation reloads nothing, so WebKitGTK may never report completion.
+        var id = JsonSerializer.Serialize(item.Id);
+        try
         {
-            Fragment = Uri.EscapeDataString(item.Id)
-        };
-        _pendingNavigationMessage = null;
-        ReaderWebView.Navigate(builder.Uri);
+            await ReaderWebView.InvokeScript(
+                $"(function(){{var e=document.getElementById({id});if(e){{e.scrollIntoView({{block:'start'}});}}}})()");
+        }
+        catch (InvalidOperationException)
+        {
+            _webViewNavigationReady = false;
+        }
     }
 
     private void OnWebViewEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
     {
-        if (OperatingSystem.IsLinux() && e is LinuxWpeWebViewEnvironmentRequestedEventArgs linuxEnvironment)
-        {
-            linuxEnvironment.PreferWebKitGtkInstead = true;
-        }
-
         if (OperatingSystem.IsLinux() && e is GtkWebViewEnvironmentRequestedEventArgs gtkEnvironment)
         {
             // GTK sizes the offscreen browser surface in physical pixels while Avalonia
             // composes that bitmap in logical pixels. Match CSS sizing to the window scale.
-            _compensateGtkWebViewScaling = true;
+            var useNativeHosting = string.Equals(
+                Environment.GetEnvironmentVariable("OPENZA_READER_WEBVIEW_HOSTING"),
+                "native",
+                StringComparison.OrdinalIgnoreCase);
+            _compensateGtkWebViewScaling = !useNativeHosting;
             // Keep WebKitGTK inside Avalonia's composition tree. The native X11 child-window
             // backend can be positioned over the toolbar under Wayland/XWayland and consume
             // pointer input intended for the reader controls.
-            gtkEnvironment.ExperimentalOffscreen = true;
+            gtkEnvironment.ExperimentalOffscreen = !useNativeHosting;
             gtkEnvironment.EphemeralDataManager = true;
             gtkEnvironment.DisableCache = true;
         }
@@ -465,7 +477,6 @@ public sealed partial class MainWindow : Window
 
     private void OnWebViewNavigationStarted(object? sender, WebViewNavigationStartingEventArgs e)
     {
-        _webViewNavigationReady = false;
         var uri = e.Request;
         if (uri is not null && !IsCurrentGeneratedDocument(uri))
         {
@@ -478,8 +489,26 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (IsSameDocumentNavigation(uri))
+        {
+            // In-page anchor links keep the loaded page; it stays ready for zoom and search.
+            return;
+        }
+
+        _webViewNavigationReady = false;
         ShowMessage("Rendering document…");
+
+        _loadedDocumentUri = uri;
     }
+
+    private bool IsSameDocumentNavigation(Uri? uri) =>
+        uri is not null
+        && _loadedDocumentUri is not null
+        && !string.IsNullOrEmpty(uri.Fragment)
+        && string.Equals(
+            uri.GetLeftPart(UriPartial.Query),
+            _loadedDocumentUri.GetLeftPart(UriPartial.Query),
+            StringComparison.Ordinal);
 
     private void OnWebViewNavigationCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
     {

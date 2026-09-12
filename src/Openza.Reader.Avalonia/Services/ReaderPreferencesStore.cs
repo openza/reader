@@ -12,7 +12,7 @@ public sealed class ReaderPreferencesStore
 
     public ReaderPreferencesStore()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
         _settingsPath = Path.Combine(appData, "Openza", "Reader", "settings.json");
     }
 
