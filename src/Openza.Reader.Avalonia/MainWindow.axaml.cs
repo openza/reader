@@ -451,8 +451,13 @@ public sealed partial class MainWindow : Window
 
         if (OperatingSystem.IsLinux() && e is GtkWebViewEnvironmentRequestedEventArgs gtkEnvironment)
         {
-            _compensateGtkWebViewScaling = false;
-            gtkEnvironment.ExperimentalOffscreen = false;
+            // GTK sizes the offscreen browser surface in physical pixels while Avalonia
+            // composes that bitmap in logical pixels. Match CSS sizing to the window scale.
+            _compensateGtkWebViewScaling = true;
+            // Keep WebKitGTK inside Avalonia's composition tree. The native X11 child-window
+            // backend can be positioned over the toolbar under Wayland/XWayland and consume
+            // pointer input intended for the reader controls.
+            gtkEnvironment.ExperimentalOffscreen = true;
             gtkEnvironment.EphemeralDataManager = true;
             gtkEnvironment.DisableCache = true;
         }
@@ -708,6 +713,12 @@ public sealed partial class MainWindow : Window
     private void ShowWorkspace(string title, string subtitle, Control content)
     {
         SetFocusMode(false);
+        // NativeWebView is not guaranteed to participate in normal sibling z-order on
+        // every Linux backend. Remove the document surface while a page workspace is
+        // open so WebKit cannot paint through Settings, About, or Recent files.
+        DocumentHost.IsVisible = false;
+        ReaderWebView.IsVisible = false;
+        EmptyState.IsVisible = false;
         PageWorkspaceTitle.Text = title;
         PageWorkspaceSubtitle.Text = subtitle;
         PageWorkspaceContent.Content = content;
@@ -740,6 +751,9 @@ public sealed partial class MainWindow : Window
 
         PageWorkspaceContent.Content = null;
         PageWorkspace.IsVisible = false;
+        DocumentHost.IsVisible = _currentFilePath is not null;
+        EmptyState.IsVisible = _currentFilePath is null;
+        UpdateDocumentLayout();
         SetTocVisible(TocList.ItemCount > 0 && Bounds.Width >= 900);
     }
 
