@@ -25,8 +25,10 @@ public sealed class ReaderPreferencesStore
                 return new ReaderPreferences();
             }
 
-            return JsonSerializer.Deserialize<ReaderPreferences>(File.ReadAllText(_settingsPath))
+            var preferences = JsonSerializer.Deserialize<ReaderPreferences>(File.ReadAllText(_settingsPath))
                 ?? new ReaderPreferences();
+            preferences.RecentFiles ??= [];
+            return preferences;
         }
         catch (JsonException)
         {
@@ -36,19 +38,32 @@ public sealed class ReaderPreferencesStore
         {
             return new ReaderPreferences();
         }
+        catch (UnauthorizedAccessException)
+        {
+            return new ReaderPreferences();
+        }
     }
 
-    public void Save(ReaderPreferences preferences)
+    /// <summary>Saves preferences. Returns false when the settings file could not be written.</summary>
+    public bool Save(ReaderPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
-        var directory = Path.GetDirectoryName(_settingsPath)!;
-        Directory.CreateDirectory(directory);
-        var temporaryPath = _settingsPath + ".tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(preferences, _serializerOptions));
-        File.Move(temporaryPath, _settingsPath, overwrite: true);
+        try
+        {
+            var directory = Path.GetDirectoryName(_settingsPath)!;
+            Directory.CreateDirectory(directory);
+            var temporaryPath = _settingsPath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(preferences, _serializerOptions));
+            File.Move(temporaryPath, _settingsPath, overwrite: true);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
-    public void AddRecentFile(ReaderPreferences preferences, string path)
+    public bool AddRecentFile(ReaderPreferences preferences, string path)
     {
         preferences.RecentFiles = preferences.RecentFiles
             .Where(File.Exists)
@@ -56,7 +71,7 @@ public sealed class ReaderPreferencesStore
             .Prepend(path)
             .Take(RecentFileLimit)
             .ToList();
-        Save(preferences);
+        return Save(preferences);
     }
 
 }

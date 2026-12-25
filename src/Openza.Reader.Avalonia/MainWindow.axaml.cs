@@ -23,6 +23,7 @@ namespace Openza.Reader.Avalonia;
 public sealed partial class MainWindow : Window
 {
     private static readonly StringComparer FilePathComparer = StringComparer.Ordinal;
+    private const string SettingsNotSavedMessage = "Openza Reader could not save its settings. Changes apply until you close the app.";
 
     private readonly MarkdownRenderer _markdownRenderer = new();
     private readonly HtmlShellBuilder _htmlShellBuilder = new();
@@ -215,14 +216,24 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            _nextSearchOccurrence = highlighted.MatchIndex + 1;
             var highlightedResult = _currentRenderResult with { HtmlBody = highlighted.Html };
             var html = _htmlShellBuilder.Build(
                 highlightedResult,
                 Path.GetFileName(_currentFilePath),
                 ResolveReaderTheme(),
                 _preferences.AllowRemoteImages);
-            var htmlUri = await _htmlDocumentStore.WriteAsync(_currentFilePath, html);
+            Uri htmlUri;
+            try
+            {
+                htmlUri = await _htmlDocumentStore.WriteAsync(_currentFilePath, html);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                ShowMessage("The search result could not be shown. Try again.");
+                return;
+            }
+
+            _nextSearchOccurrence = highlighted.MatchIndex + 1;
             _currentHtmlUri = htmlUri;
             _pendingNavigationMessage = $"Match {highlighted.MatchIndex + 1} of {highlighted.MatchCount}.";
             ReaderWebView.Navigate(CreateVersionedDocumentUri(htmlUri, HtmlTextHighlighter.MatchElementId));
@@ -278,11 +289,16 @@ public sealed partial class MainWindow : Window
     {
         updated.RecentFiles = [.. _preferences.RecentFiles];
         _preferences = updated;
-        _preferencesStore.Save(_preferences);
+        var saved = _preferencesStore.Save(_preferences);
         ApplyPreferences();
         if (_currentFilePath is not null)
         {
             await LoadDocumentAsync(_currentFilePath, addToRecent: false);
+        }
+
+        if (!saved)
+        {
+            ShowMessage(SettingsNotSavedMessage);
         }
     }
 
@@ -583,7 +599,10 @@ public sealed partial class MainWindow : Window
             }
             RawMarkdown.Text = markdown;
             _webViewNavigationReady = false;
-            ReaderWebView.Source = htmlUri;
+            // The cache path is the same for every render of this file, so navigate to a
+            // versioned URI; setting Source to an equal value would not reload the preview.
+            _loadedDocumentUri = null;
+            ReaderWebView.Navigate(CreateVersionedDocumentUri(htmlUri));
             var windowTitle = $"{Path.GetFileName(path)} - Openza Reader";
             DocumentTitle.Text = windowTitle;
             Title = windowTitle;
@@ -592,7 +611,9 @@ public sealed partial class MainWindow : Window
                 : string.Empty;
             TocList.ItemsSource = result.TocItems.Select(item => new TocItemView(item.Id, item.Title, item.Level)).ToList();
             TocToggle.IsEnabled = result.TocItems.Count > 0;
-            DocumentHost.IsVisible = true;
+            // Keep the native document surface hidden while Settings, About or Recent is open;
+            // HideWorkspace restores it.
+            DocumentHost.IsVisible = !PageWorkspace.IsVisible;
             EmptyState.IsVisible = false;
             UpdateDocumentLayout();
             SetTocVisible(result.TocItems.Count > 0 && Bounds.Width >= 900);
@@ -600,7 +621,10 @@ public sealed partial class MainWindow : Window
 
             if (addToRecent)
             {
-                _preferencesStore.AddRecentFile(_preferences, path);
+                if (!_preferencesStore.AddRecentFile(_preferences, path))
+                {
+                    ShowMessage(SettingsNotSavedMessage);
+                }
                 RefreshRecentFiles();
             }
         }
@@ -797,7 +821,10 @@ public sealed partial class MainWindow : Window
     private void OnClearRecentFilesRequested(object? sender, EventArgs e)
     {
         _preferences.RecentFiles.Clear();
-        _preferencesStore.Save(_preferences);
+        if (!_preferencesStore.Save(_preferences))
+        {
+            ShowMessage(SettingsNotSavedMessage);
+        }
         RefreshRecentFiles();
     }
 
@@ -848,12 +875,12 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private Uri CreateVersionedDocumentUri(Uri documentUri, string fragment)
+    private Uri CreateVersionedDocumentUri(Uri documentUri, string? fragment = null)
     {
         var builder = new UriBuilder(documentUri)
         {
             Query = $"render={++_renderVersion}",
-            Fragment = Uri.EscapeDataString(fragment)
+            Fragment = fragment is null ? string.Empty : Uri.EscapeDataString(fragment)
         };
         return builder.Uri;
     }
@@ -892,6 +919,7 @@ public sealed partial class MainWindow : Window
 
     private void HideMessage()
     {
+        MessageText.Text = string.Empty;
         MessageBar.IsVisible = false;
     }
 
