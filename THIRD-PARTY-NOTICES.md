@@ -10,6 +10,11 @@ Openza Reader depends on third-party packages and platform components. This file
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | MVVM helpers |
 | Microsoft.Web.WebView2 | 1.0.3912.50 | Package license file | Embedded WebView2 control |
 | Microsoft.WindowsAppSDK | 2.0.1 | Package license file | WinUI 3 and Windows App SDK runtime |
+| Avalonia | 12.1.0 | MIT | Linux application UI |
+| Avalonia.Controls.WebView | 12.1.0 | MIT | Native WebKitGTK hosting for the Linux preview |
+| Avalonia.Desktop | 12.1.0 | MIT | Linux desktop platform backend |
+| Avalonia.Fonts.Inter | 12.1.0 | MIT | Bundled application font support |
+| Avalonia.Themes.Fluent | 12.1.0 | MIT | Fluent control theme |
 
 ## Test Dependencies
 
