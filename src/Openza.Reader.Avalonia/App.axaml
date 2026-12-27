@@ -13,6 +13,8 @@
                     <SolidColorBrush x:Key="OpenzaBorderBrush" Color="#DDE5EE" />
                     <SolidColorBrush x:Key="OpenzaSeparatorBrush" Color="#E5EAF0" />
                     <SolidColorBrush x:Key="OpenzaTextBrush" Color="#111827" />
+                    <SolidColorBrush x:Key="OpenzaMenuBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaMenuBorderBrush" Color="#E2E8F0" />
                     <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#475569" />
                     <SolidColorBrush x:Key="OpenzaHoverBrush" Color="#F0F3F6" />
                     <SolidColorBrush x:Key="OpenzaSidebarBrush" Color="#1E293B" />
@@ -25,6 +27,8 @@
                     <SolidColorBrush x:Key="OpenzaBorderBrush" Color="#334155" />
                     <SolidColorBrush x:Key="OpenzaSeparatorBrush" Color="#253044" />
                     <SolidColorBrush x:Key="OpenzaTextBrush" Color="#E5E7EB" />
+                    <SolidColorBrush x:Key="OpenzaMenuBrush" Color="#1F2A3C" />
+                    <SolidColorBrush x:Key="OpenzaMenuBorderBrush" Color="#33425A" />
                     <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#94A3B8" />
                     <SolidColorBrush x:Key="OpenzaHoverBrush" Color="#172033" />
                     <SolidColorBrush x:Key="OpenzaSidebarBrush" Color="#0B1019" />
@@ -70,6 +74,15 @@
         <!-- The bundled Inter, as in Tasks; a copy installed on the computer can come out thin. -->
         <Style Selector="Window">
             <Setter Property="FontFamily" Value="avares://Avalonia.Fonts.Inter/Assets#Inter" />
+        </Style>
+
+        <!-- Menus take the app's own colours, as in Tasks. -->
+        <Style Selector="MenuFlyoutPresenter, ContextMenu, FlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource OpenzaMenuBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OpenzaMenuBorderBrush}" />
+        </Style>
+        <Style Selector="MenuFlyoutPresenter Separator">
+            <Setter Property="Background" Value="{DynamicResource OpenzaMenuBorderBrush}" />
         </Style>
 
         <Style Selector="Button.side">

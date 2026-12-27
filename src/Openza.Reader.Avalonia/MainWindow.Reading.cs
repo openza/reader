@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Styling;
 using FluentIcons.Avalonia;
 using FluentIcons.Common;
 using Openza.Reader.Settings;
@@ -44,6 +46,7 @@ public sealed partial class MainWindow
                 {
                     _preferences.Theme = theme;
                     _store.Save(_preferences);
+                    ApplyReadingColours();
                     await ReloadAsync();
                 }));
 
@@ -67,10 +70,36 @@ public sealed partial class MainWindow
         return button;
     }
 
+    // The bar and menus around the page follow the reading theme, so they never stay white above
+    // a dark or cream page. High contrast keeps the system's colours.
+    private void ApplyReadingColours()
+    {
+        var highContrast = global::Avalonia.Application.Current?.PlatformSettings?.GetColorValues().ContrastPreference == ColorContrastPreference.High;
+        var theme = highContrast ? ReaderColorTheme.System : _preferences.Theme;
+
+        foreach (var (key, colour) in new[]
+                 {
+                     ("OpenzaSurfaceBrush", "#F4ECD8"), ("OpenzaTextBrush", "#4B3526"), ("OpenzaSecondaryBrush", "#7A6554"),
+                     ("OpenzaHoverBrush", "#EADCC3"), ("OpenzaBorderBrush", "#D9C7A8"), ("OpenzaSeparatorBrush", "#D9C7A8"),
+                     ("OpenzaMenuBrush", "#FBF5E6"), ("OpenzaMenuBorderBrush", "#D9C7A8")
+                 })
+        {
+            if (theme == ReaderColorTheme.Sepia) Resources[key] = new SolidColorBrush(Color.Parse(colour));
+            else Resources.Remove(key);
+        }
+
+        RequestedThemeVariant = theme switch
+        {
+            ReaderColorTheme.Dark => ThemeVariant.Dark,
+            ReaderColorTheme.Light or ReaderColorTheme.Sepia => ThemeVariant.Light,
+            _ => ThemeVariant.Default
+        };
+    }
+
     private static Border Line()
     {
         var line = new Border { Height = 1, Margin = new Thickness(4, 4) };
-        line.Bind(Border.BackgroundProperty, line.GetResourceObservable("OpenzaSeparatorBrush"));
+        line.Bind(Border.BackgroundProperty, line.GetResourceObservable("OpenzaMenuBorderBrush"));
         return line;
     }
 

@@ -16,7 +16,7 @@
             <Grid ColumnDefinitions="*,200" ColumnSpacing="16">
                 <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="Reader theme" />
-                    <TextBlock Classes="secondary" FontSize="12" Text="Colours of the page you read. High contrast in Windows still wins." />
+                    <TextBlock Classes="secondary" FontSize="12" Text="Colours of the page and the bar above it. High contrast in Windows still wins." />
                 </StackPanel>
                 <ComboBox x:Name="ThemePicker" Grid.Column="1" HorizontalAlignment="Stretch" />
             </Grid>

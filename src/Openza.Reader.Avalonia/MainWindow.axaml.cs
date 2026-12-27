@@ -55,6 +55,7 @@ public sealed partial class MainWindow : Window
         _view = _preferences.ViewMode;
         _sidebarOpen = _store.LoadSidebarOpen();
         BuildCommandBar();
+        ApplyReadingColours();
 
         // Reader is tested against WebKitGTK; do not fall back to WPE WebKit.
         if (OperatingSystem.IsLinux()) Web.AdapterPreference = [WebViewAdapterType.WebKitGtk];
@@ -293,6 +294,7 @@ public sealed partial class MainWindow : Window
         view.Changed += async () =>
         {
             _store.Save(_preferences);
+            ApplyReadingColours();
             await ReloadAsync();
         };
         view.ClearRequested += ClearRecent;
