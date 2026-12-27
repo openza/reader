@@ -1,5 +1,6 @@
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
+using Markdig.Extensions.GenericAttributes;
 using Markdig.Extensions.Tables;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
@@ -16,12 +17,14 @@ public sealed class MarkdownRenderer
 
     public MarkdownRenderer()
     {
-        _pipeline = new MarkdownPipelineBuilder()
+        var builder = new MarkdownPipelineBuilder()
             .UseAdvancedExtensions()
             .UsePipeTables()
             .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
-            .DisableHtml()
-            .Build();
+            .DisableHtml();
+        // "{onclick=...}" after a heading, link or image would put a script on the page.
+        builder.Extensions.RemoveAll(extension => extension is GenericAttributesExtension);
+        _pipeline = builder.Build();
     }
 
     public MarkdownRenderResult Render(string markdown, string sourcePath, bool allowRemoteImages = true)
