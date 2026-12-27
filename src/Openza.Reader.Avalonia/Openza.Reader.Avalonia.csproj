@@ -32,5 +32,6 @@
     <Content Include="..\Openza.Reader\Assets\prism.css" Link="Assets\prism.css" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Openza.Reader\Assets\prism.js" Link="Assets\prism.js" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Page\page.js" LogicalName="page.js" />
+    <EmbeddedResource Include="Page\page.css" LogicalName="page.css" />
   </ItemGroup>
 </Project>

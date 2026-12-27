@@ -14,6 +14,15 @@ public sealed class ReaderSettingsStoreTests
     }
 
     [Fact]
+    public void Sidebar_starts_hidden_and_stays_as_left()
+    {
+        var saved = new Memory();
+        Assert.False(new ReaderSettingsStore(saved).LoadSidebarOpen());
+        new ReaderSettingsStore(saved).SaveSidebarOpen(true);
+        Assert.True(new ReaderSettingsStore(saved).LoadSidebarOpen());
+    }
+
+    [Fact]
     public void Reads_what_the_first_Store_version_saved()
     {
         var file = Path.GetTempFileName();

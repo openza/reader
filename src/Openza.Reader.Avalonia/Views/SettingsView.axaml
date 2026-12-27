@@ -34,7 +34,7 @@
             <Grid ColumnDefinitions="*,200" ColumnSpacing="16">
                 <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="Document stats" />
-                    <TextBlock Classes="secondary" FontSize="12" Text="Word count, read time and headings beside the file name." />
+                    <TextBlock Classes="secondary" FontSize="12" Text="Word count, read time and headings above the text." />
                 </StackPanel>
                 <ToggleSwitch x:Name="StatsSwitch" Grid.Column="1" />
             </Grid>

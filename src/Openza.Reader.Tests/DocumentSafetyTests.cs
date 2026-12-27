@@ -6,6 +6,14 @@ namespace Openza.Reader.Tests;
 public sealed class DocumentSafetyTests
 {
     [Fact]
+    public void Page_note_is_shown_as_plain_text()
+    {
+        var result = new MarkdownRenderer().Render("# Title", Path.Combine(Path.GetTempPath(), "a.md"));
+        var html = new HtmlShellBuilder().Build(result, "a.md", "light", allowRemoteImages: true, pageNote: "2 words <b>");
+        Assert.Contains("<p class=\"openza-note\">2 words &lt;b&gt;</p>", html);
+    }
+
+    [Fact]
     public void Attribute_syntax_cannot_add_script_handlers()
     {
         var html = new MarkdownRenderer().Render(

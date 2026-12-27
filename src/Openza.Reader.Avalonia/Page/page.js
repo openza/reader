@@ -9,12 +9,48 @@
     else if (e.key === 'Escape') key = 'escape';
     else if (command && e.key.toLowerCase() === 'f') key = 'find';
     else if (command && e.key.toLowerCase() === 'o') key = 'open';
+    else if (command && e.key.toLowerCase() === 'b') key = 'sidebar';
+    else if (command && e.key.toLowerCase() === 'e') key = 'editor';
+    else if (command && e.key.toLowerCase() === 'c' && String(window.getSelection())) key = 'copy';
     else if (command && (e.key === '+' || e.key === '=')) key = 'zoom-in';
     else if (command && e.key === '-') key = 'zoom-out';
     if (key) { e.preventDefault(); send(key); }
   });
 
+  // Right-click on chosen text offers Copy.
+  let menu = null;
+  const closeMenu = () => { if (menu) menu.remove(); menu = null; };
+  document.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    closeMenu();
+    if (!String(window.getSelection())) return;
+    menu = document.createElement('button');
+    menu.type = 'button';
+    menu.className = 'openza-menu';
+    menu.textContent = 'Copy    Ctrl+C';
+    menu.style.left = Math.min(e.clientX, window.innerWidth - 170) + 'px';
+    menu.style.top = Math.min(e.clientY, window.innerHeight - 50) + 'px';
+    menu.addEventListener('mousedown', down => down.preventDefault());
+    menu.addEventListener('click', () => { send('copy'); closeMenu(); });
+    document.body.appendChild(menu);
+  });
+  document.addEventListener('mousedown', e => { if (menu && !menu.contains(e.target)) closeMenu(); });
+  window.addEventListener('scroll', closeMenu);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+
   const root = () => document.querySelector('.markdown-body');
+
+  // Tells the app which heading is being read, for the mark in the contents list.
+  let section = null, waiting = false;
+  const report = () => {
+    waiting = false;
+    const headings = [...root().querySelectorAll('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')];
+    const current = headings.filter(h => h.getBoundingClientRect().top < 120).pop() || headings[0];
+    const id = current ? current.id : '';
+    if (id !== section) { section = id; send('section:' + id); }
+  };
+  window.addEventListener('scroll', () => { if (!waiting) { waiting = true; requestAnimationFrame(report); } });
+  setTimeout(report, 200);
   let query = '', hits = [], at = -1;
 
   const clear = () => {
@@ -26,7 +62,8 @@
   // A match may run across bold or link text, so matches are found in the whole text
   // and then wrapped piece by piece.
   const mark = () => {
-    const walker = document.createTreeWalker(root(), NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(root(), NodeFilter.SHOW_TEXT,
+      { acceptNode: n => n.parentElement.closest('.openza-note') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const nodes = []; let text = '';
     for (let n = walker.nextNode(); n; n = walker.nextNode()) { nodes.push({ n, start: text.length }); text += n.data; }
     const haystack = text.toLowerCase(), needle = query.toLowerCase();

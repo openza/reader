@@ -13,12 +13,6 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="2">
                     <TextBlock Text="Openza Reader" Foreground="#FFFFFF" FontSize="15" FontWeight="SemiBold" Margin="10,4,0,12" />
-                    <Button x:Name="OpenButton" Classes="side" ToolTip.Tip="Open a Markdown file (Ctrl+O)">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
-                            <TextBlock Text="Open file…" />
-                        </StackPanel>
-                    </Button>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Spacing="2">
                     <Border Height="1" Background="{DynamicResource OpenzaSidebarLineBrush}" Margin="8,8" />
@@ -63,36 +57,16 @@
         </Border>
 
         <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*">
-            <Grid x:Name="Header" ColumnDefinitions="Auto,Auto,*,Auto" Margin="10,10,12,6">
-                <Button x:Name="SidebarButton" Classes="quiet" ToolTip.Tip="Show or hide the sidebar">
-                    <ic:SymbolIcon Symbol="PanelLeft" FontSize="18" />
-                </Button>
-                <TextBlock x:Name="DocumentName" Grid.Column="1" Margin="8,0,0,0" MaxWidth="420" FontSize="16" FontWeight="SemiBold"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="Stats" Grid.Column="2" Classes="secondary" Margin="10,2,8,0" FontSize="12"
-                           VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                <StackPanel x:Name="DocumentCommands" Grid.Column="3" Orientation="Horizontal" Spacing="4">
-                    <Button x:Name="PreviewView" Classes="quiet view" Content="Preview" />
-                    <Button x:Name="RawView" Classes="quiet view" Content="Raw" />
-                    <Button x:Name="SplitView" Classes="quiet view" Content="Side by side" />
-                    <Button x:Name="FindButton" Classes="quiet" ToolTip.Tip="Search (Ctrl+F)">
-                        <ic:SymbolIcon Symbol="Search" FontSize="18" />
-                    </Button>
-                    <Button x:Name="MoreButton" Classes="quiet" ToolTip.Tip="More">
-                        <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="18" />
-                        <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem x:Name="ReloadItem" Header="Reload" />
-                                <MenuItem x:Name="CopyItem" Header="Copy selected text" />
-                                <MenuItem x:Name="EditorItem" Header="Open in editor…" />
-                                <Separator />
-                                <MenuItem x:Name="ZoomInItem" Header="Zoom in" InputGesture="Ctrl+OemPlus" />
-                                <MenuItem x:Name="ZoomOutItem" Header="Zoom out" InputGesture="Ctrl+OemMinus" />
-                                <MenuItem x:Name="FocusItem" Header="Focus reading" InputGesture="F11" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
+            <!-- The buttons are made from the command list in MainWindow.Commands.cs. -->
+            <Grid x:Name="Header" ColumnDefinitions="Auto,*,Auto" Margin="10,8,10,4">
+                <StackPanel x:Name="LeftCommands" Orientation="Horizontal" Spacing="2" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="8,0,8,0">
+                    <TextBlock x:Name="DocumentName" Classes="secondary" MaxWidth="420" FontSize="13" VerticalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Stats" Classes="secondary" FontSize="12" VerticalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
+                <StackPanel x:Name="RightCommands" Grid.Column="2" Orientation="Horizontal" Spacing="2" />
             </Grid>
 
             <!-- A row of its own: on Windows nothing can be drawn over the web view. -->

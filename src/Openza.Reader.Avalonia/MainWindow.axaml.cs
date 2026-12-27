@@ -20,7 +20,8 @@ namespace Openza.Reader.Avalonia;
 public sealed partial class MainWindow : Window
 {
     private const double SidebarBreakpoint = 900;
-    private static readonly string PageScript = ReadPageScript();
+    private static readonly string PageScript = ReadPageFile("page.js");
+    private static readonly string PageStyle = ReadPageFile("page.css");
 
     private readonly MarkdownRenderer _renderer = new();
     private readonly HtmlShellBuilder _shell = new();
@@ -39,7 +40,9 @@ public sealed partial class MainWindow : Window
     private double _zoom = 1.0;
     private bool _compensateGtkScaling;
     private bool _focus;
-    private bool _sidebarWanted = true;
+    private bool _sidebarOpen;
+    private bool _sidebarForced;
+    private string? _stats;
     private WindowState _stateBeforeFocus = WindowState.Maximized;
     private bool _fillingLists;
 
@@ -50,6 +53,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _preferences = _store.Load();
         _view = _preferences.ViewMode;
+        _sidebarOpen = _store.LoadSidebarOpen();
+        BuildCommandBar();
 
         // Reader is tested against WebKitGTK; do not fall back to WPE WebKit.
         if (OperatingSystem.IsLinux()) Web.AdapterPreference = [WebViewAdapterType.WebKitGtk];
@@ -59,7 +64,6 @@ public sealed partial class MainWindow : Window
         Web.NewWindowRequested += (_, e) => { e.Handled = true; OpenOutside(e.Request); };
         Web.WebMessageReceived += async (_, e) => await OnPageKeyAsync(e.Body);
 
-        OpenButton.Click += async (_, _) => await PickFileAsync();
         Empty.OpenRequested += async (_, _) => await PickFileAsync();
         Empty.FileRequested += async path => await OpenFileAsync(path);
         Empty.ClearRequested += (_, _) => ClearRecent();
@@ -73,11 +77,6 @@ public sealed partial class MainWindow : Window
         };
         SettingsButton.Click += (_, _) => ShowSettings();
         AboutButton.Click += (_, _) => ShowAbout();
-        SidebarButton.Click += (_, _) => { _sidebarWanted = !Sidebar.IsVisible; UpdateSidebar(forced: _sidebarWanted); };
-        PreviewView.Click += (_, _) => SetView(ReaderViewMode.Preview);
-        RawView.Click += (_, _) => SetView(ReaderViewMode.Raw);
-        SplitView.Click += (_, _) => SetView(ReaderViewMode.SideBySide);
-        FindButton.Click += (_, _) => ShowFind();
         FindNext.Click += async (_, _) => await FindAsync(1);
         FindPrevious.Click += async (_, _) => await FindAsync(-1);
         FindClose.Click += async (_, _) => await CloseFindAsync();
@@ -87,12 +86,6 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             await FindAsync(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
         };
-        ReloadItem.Click += async (_, _) => await ReloadAsync();
-        CopyItem.Click += async (_, _) => await CopyAsync();
-        EditorItem.Click += async (_, _) => await OpenInEditorAsync();
-        ZoomInItem.Click += async (_, _) => await ZoomAsync(0.1);
-        ZoomOutItem.Click += async (_, _) => await ZoomAsync(-0.1);
-        FocusItem.Click += (_, _) => SetFocusMode(true);
         ExitFocusButton.Click += (_, _) => SetFocusMode(false);
         MessageClose.Click += (_, _) => MessageBar.IsVisible = false;
         MessageAction.Click += (_, _) => Desktop.Open("https://developer.microsoft.com/microsoft-edge/webview2/");
@@ -104,7 +97,12 @@ public sealed partial class MainWindow : Window
             var path = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).FirstOrDefault(IsMarkdown);
             if (path is not null) await OpenFileAsync(path);
         });
-        SizeChanged += (_, _) => UpdateSidebar();
+        SizeChanged += (_, e) =>
+        {
+            // Shrinking past the narrow width hides the sidebar again, even if it was asked for while wide.
+            if (e.PreviousSize.Width >= SidebarBreakpoint && e.NewSize.Width < SidebarBreakpoint) _sidebarForced = false;
+            UpdateSidebar();
+        };
         ScalingChanged += async (_, _) => await ApplyZoomAsync();
         ActualThemeVariantChanged += async (_, _) => await ReloadAsync();
         _reloadTimer.Tick += async (_, _) => { _reloadTimer.Stop(); await OnFileChangedAsync(); };
@@ -128,9 +126,9 @@ public sealed partial class MainWindow : Window
     private static bool IsMarkdown(string? path) =>
         path is not null && Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown";
 
-    private static string ReadPageScript()
+    private static string ReadPageFile(string name)
     {
-        using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("page.js")!;
+        using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream(name)!;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
@@ -172,13 +170,14 @@ public sealed partial class MainWindow : Window
             var scroll = keepScroll ? await ReadScrollAsync() : null;
             var markdown = await File.ReadAllTextAsync(_file);
             var result = _renderer.Render(markdown, _file, _preferences.AllowRemoteImages);
-            var html = _shell.Build(result, Path.GetFileName(_file), PageTheme(), _preferences.AllowRemoteImages, PageScript);
+            _stats = _preferences.ShowDocumentStats ? Describe(result.Stats) : null;
+            var html = _shell.Build(result, Path.GetFileName(_file), PageTheme(), _preferences.AllowRemoteImages, PageScript,
+                PageStyle, _stats);
             var uri = await _pages.WriteAsync(_file, html);
 
             RawText.Text = markdown;
             DocumentName.Text = Path.GetFileName(_file);
             Title = $"{Path.GetFileName(_file)} - Openza Reader";
-            Stats.Text = _preferences.ShowDocumentStats ? Describe(result.Stats) : "";
             _fillingLists = true;
             Contents.ItemsSource = result.TocItems.Select(i => new ContentsEntry(i.Id, i.Title, i.Level)).ToList();
             _fillingLists = false;
@@ -218,13 +217,15 @@ public sealed partial class MainWindow : Window
         var open = _file is not null && !page;
         DocumentHost.IsVisible = open;
         Empty.IsVisible = _file is null && !page;
-        DocumentCommands.IsVisible = open;
-        Stats.IsVisible = open;
         if (_file is null && !page)
         {
             DocumentName.Text = "";
             Title = "Openza Reader";
         }
+
+        // The word count sits above the text on the page; the raw view has no page, so it goes in the bar.
+        Stats.Text = _stats;
+        Stats.IsVisible = open && _view == ReaderViewMode.Raw;
 
         var raw = _view is ReaderViewMode.Raw or ReaderViewMode.SideBySide;
         var preview = _view is ReaderViewMode.Preview or ReaderViewMode.SideBySide;
@@ -233,18 +234,24 @@ public sealed partial class MainWindow : Window
         Splitter.IsVisible = raw && preview;
         DocumentHost.ColumnDefinitions[0].Width = raw ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         DocumentHost.ColumnDefinitions[2].Width = preview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        PreviewView.Classes.Set("on", _view == ReaderViewMode.Preview);
-        RawView.Classes.Set("on", _view == ReaderViewMode.Raw);
-        SplitView.Classes.Set("on", _view == ReaderViewMode.SideBySide);
+        UpdateCommandBar();
         ContentsLabel.IsVisible = Contents.IsVisible = open && preview && Contents.ItemCount > 0;
         if (!open || !preview) FindBar.IsVisible = false;
         UpdateSidebar();
     }
 
-    private void UpdateSidebar(bool forced = false)
+    private void UpdateSidebar()
     {
         // A narrow window gives the room to the text unless the sidebar is asked for.
-        Sidebar.IsVisible = !_focus && _sidebarWanted && (forced || Bounds.Width == 0 || Bounds.Width >= SidebarBreakpoint);
+        Sidebar.IsVisible = !_focus && _sidebarOpen && (_sidebarForced || Bounds.Width == 0 || Bounds.Width >= SidebarBreakpoint);
+    }
+
+    private void ToggleSidebar()
+    {
+        _sidebarOpen = _sidebarForced = !Sidebar.IsVisible;
+        _store.SaveSidebarOpen(_sidebarOpen);
+        SetFocusMode(false);
+        UpdateSidebar();
     }
 
     private void SetView(ReaderViewMode view)
@@ -403,6 +410,7 @@ public sealed partial class MainWindow : Window
         _zoom = Math.Clamp(_zoom + step, 0.5, 2.5);
         RawText.FontSize = 14 * _zoom;
         await ApplyZoomAsync();
+        UpdateReadingPanel();
     }
 
     private async Task ApplyZoomAsync()
@@ -488,6 +496,8 @@ public sealed partial class MainWindow : Window
             Key.Escape when _focus || FindBar.IsVisible || Page.IsVisible => "escape",
             Key.F when command => "find",
             Key.O when command => "open",
+            Key.B when command => "sidebar",
+            Key.E when command => "editor",
             Key.OemPlus or Key.Add when command => "zoom-in",
             Key.OemMinus or Key.Subtract when command => "zoom-out",
             _ => null
@@ -499,6 +509,14 @@ public sealed partial class MainWindow : Window
 
     private async Task OnPageKeyAsync(string? key)
     {
+        if (key?.StartsWith("section:", StringComparison.Ordinal) == true)
+        {
+            _fillingLists = true;
+            Contents.SelectedItem = Contents.Items.OfType<ContentsEntry>().FirstOrDefault(e => e.Id == key["section:".Length..]);
+            _fillingLists = false;
+            return;
+        }
+
         switch (key)
         {
             case "focus": SetFocusMode(!_focus); break;
@@ -507,6 +525,9 @@ public sealed partial class MainWindow : Window
             case "escape": ClosePage(); break;
             case "find": ShowFind(); break;
             case "open": await PickFileAsync(); break;
+            case "sidebar": ToggleSidebar(); break;
+            case "editor": await OpenInEditorAsync(); break;
+            case "copy": await CopyAsync(); break;
             case "zoom-in": await ZoomAsync(0.1); break;
             case "zoom-out": await ZoomAsync(-0.1); break;
         }

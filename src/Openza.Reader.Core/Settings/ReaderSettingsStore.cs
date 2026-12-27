@@ -33,6 +33,7 @@ public sealed class ReaderSettingsStore(ISettingValues values)
     private const string RemoteImagesKey = "RemoteImages";
     private const string StatsKey = "ShowDocumentStats";
     private const string RecentKey = "RecentFiles";
+    private const string SidebarKey = "SidebarOpen";
     private const int RecentLimit = 8;
 
     private static readonly StringComparer Paths =
@@ -53,6 +54,11 @@ public sealed class ReaderSettingsStore(ISettingValues values)
         values.Set(RemoteImagesKey, preferences.AllowRemoteImages ? "Allow" : "Block");
         values.Set(StatsKey, preferences.ShowDocumentStats);
     }
+
+    // Kept as the reader last left it; hidden the first time, so the page has the window.
+    public bool LoadSidebarOpen() => values.Get(SidebarKey) as bool? ?? false;
+
+    public void SaveSidebarOpen(bool open) => values.Set(SidebarKey, open);
 
     public IReadOnlyList<string> LoadRecentFiles()
     {

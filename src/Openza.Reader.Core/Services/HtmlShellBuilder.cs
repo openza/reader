@@ -18,8 +18,10 @@ public sealed class HtmlShellBuilder
     }
 
     public string Build(MarkdownRenderResult result, string documentName, string readerTheme, bool allowRemoteImages,
-        string? appScript = null)
+        string? appScript = null,
+        string? appStyle = null, string? pageNote = null)
     {
+        var note = pageNote is null ? "" : $"<p class=\"openza-note\">{WebUtility.HtmlEncode(pageNote)}</p>";
         var title = WebUtility.HtmlEncode(result.Title ?? documentName);
         var theme = WebUtility.HtmlEncode(readerTheme);
         var imgSrc = allowRemoteImages
@@ -38,10 +40,11 @@ public sealed class HtmlShellBuilder
               <style>
               {{_readerCss}}
               {{_prismCss}}
+              {{appStyle}}
               </style>
             </head>
             <body>
-              <main class="markdown-body">
+              <main class="markdown-body">{{note}}
             {{result.HtmlBody}}
               </main>
               <script nonce="{{nonce}}">

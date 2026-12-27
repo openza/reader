@@ -46,6 +46,9 @@
                                           ContentTemplate="{TemplateBinding ContentTemplate}" Content="{TemplateBinding Content}" />
                     </ControlTemplate>
                 </Setter>
+                <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="#3A495F" />
+                </Style>
                 <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
                     <Setter Property="Background" Value="{DynamicResource OpenzaSidebarHoverBrush}" />
                 </Style>
@@ -100,14 +103,8 @@
             <Setter Property="Background" Value="{DynamicResource OpenzaHoverBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource OpenzaTextBrush}" />
         </Style>
-        <!-- A chosen view is a plain word with a line under it, not a filled chip. -->
-        <Style Selector="Button.view">
-            <Setter Property="CornerRadius" Value="0" />
-            <Setter Property="BorderThickness" Value="0,0,0,2" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.view.on /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="BorderBrush" Value="{DynamicResource OpenzaTextBrush}" />
+        <Style Selector="Button.choice">
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="Foreground" Value="{DynamicResource OpenzaTextBrush}" />
         </Style>
 
