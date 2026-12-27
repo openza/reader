@@ -6,7 +6,7 @@
             <TextBlock Text="Openza Reader" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" />
             <TextBlock Classes="secondary" Text="Open a Markdown file, or drop one on this window." TextAlignment="Center" />
             <Button x:Name="OpenButton" Classes="accent" Content="Open file" HorizontalAlignment="Center" Padding="22,8" Margin="0,8,0,0" />
-            <Grid x:Name="RecentHeader" ColumnDefinitions="*,Auto" Margin="0,24,0,0">
+            <Grid x:Name="RecentHeader" ColumnDefinitions="*,Auto" Margin="16,24,8,0">
                 <TextBlock Text="Recent files" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <Button x:Name="ClearButton" Grid.Column="1" Classes="quiet" Content="Clear" />
             </Grid>

@@ -11,6 +11,7 @@
     <AssemblyName>Openza.Reader</AssemblyName>
     <Product>Openza Reader</Product>
     <Version>1.2.0</Version>
+    <ApplicationIcon>reader.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

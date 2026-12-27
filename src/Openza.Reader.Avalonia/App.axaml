@@ -67,6 +67,11 @@
             </fluent:Fluent2Theme.Palettes>
         </fluent:Fluent2Theme>
 
+        <!-- The bundled Inter, as in Tasks; a copy installed on the computer can come out thin. -->
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="avares://Avalonia.Fonts.Inter/Assets#Inter" />
+        </Style>
+
         <Style Selector="Button.side">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />

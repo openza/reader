@@ -91,12 +91,20 @@ public sealed partial class MainWindow : Window
         MessageAction.Click += (_, _) => Desktop.Open("https://developer.microsoft.com/microsoft-edge/webview2/");
 
         AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
+        // Listen even when the web view has already dealt with the event: a dropped file is ours.
         DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            if (DroppedMarkdown(e) is null) return;
+            e.DragEffects = DragDropEffects.Copy;
+            e.Handled = true;
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(DragDrop.DropEvent, async (_, e) =>
         {
-            var path = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).FirstOrDefault(IsMarkdown);
-            if (path is not null) await OpenFileAsync(path);
-        });
+            if (DroppedMarkdown(e) is not { } path) return;
+            e.Handled = true;
+            await OpenFileAsync(path);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {
             // Shrinking past the narrow width hides the sidebar again, even if it was asked for while wide.
@@ -122,6 +130,9 @@ public sealed partial class MainWindow : Window
     {
         public Thickness Indent => new(Math.Max(0, Level - 1) * 14, 0, 0, 0);
     }
+
+    private static string? DroppedMarkdown(DragEventArgs e) =>
+        e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).FirstOrDefault(IsMarkdown);
 
     private static bool IsMarkdown(string? path) =>
         path is not null && Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown";
@@ -342,6 +353,14 @@ public sealed partial class MainWindow : Window
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             return;
         e.Cancel = true;
+        // On Windows the web view takes a file dropped on the page itself and tries to go to it.
+        // Links written in a document to other files are blocked before this; never follow one to a network share.
+        if (uri.IsFile && !uri.IsUnc && IsMarkdown(uri.LocalPath) && File.Exists(uri.LocalPath))
+        {
+            Dispatcher.UIThread.Post(async () => await OpenFileAsync(uri.LocalPath));
+            return;
+        }
+
         OpenOutside(uri);
     }
 
