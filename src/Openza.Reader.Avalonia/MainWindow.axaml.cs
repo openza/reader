@@ -1,926 +1,565 @@
+using System.Globalization;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Openza.Reader.Avalonia.Models;
-using Openza.Reader.Avalonia.Services;
+using Openza.Reader.Avalonia.Platform;
 using Openza.Reader.Avalonia.Views;
 using Openza.Reader.Models;
 using Openza.Reader.Services;
-using System.Diagnostics;
-using System.Globalization;
-using System.Text.Json;
+using Openza.Reader.Settings;
 
 namespace Openza.Reader.Avalonia;
 
 public sealed partial class MainWindow : Window
 {
-    private static readonly StringComparer FilePathComparer = StringComparer.Ordinal;
-    private const string SettingsNotSavedMessage = "Openza Reader could not save its settings. Changes apply until you close the app.";
+    private const double SidebarBreakpoint = 900;
+    private static readonly string PageScript = ReadPageScript();
 
-    private readonly MarkdownRenderer _markdownRenderer = new();
-    private readonly HtmlShellBuilder _htmlShellBuilder = new();
-    private readonly ReaderPreferencesStore _preferencesStore = new();
-    private readonly TempHtmlDocumentStore _htmlDocumentStore;
+    private readonly MarkdownRenderer _renderer = new();
+    private readonly HtmlShellBuilder _shell = new();
+    private readonly TempHtmlDocumentStore _pages = new(Desktop.CacheFolder);
+    private readonly ReaderSettingsStore _store = new(Desktop.SettingValues());
+    private readonly DispatcherTimer _reloadTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private ReaderPreferences _preferences;
-    private string? _currentFilePath;
-    private Uri? _currentHtmlUri;
-    private Uri? _loadedDocumentUri;
-    private MarkdownRenderResult? _currentRenderResult;
-    private string _renderedHtmlBody = string.Empty;
-    private string _lastSearchQuery = string.Empty;
-    private int _nextSearchOccurrence;
-    private long _renderVersion;
-    private string? _pendingNavigationMessage;
-    private ReaderViewMode _viewMode;
-    private FileSystemWatcher? _fileWatcher;
-    private CancellationTokenSource? _reloadDebounce;
-    private double _zoomFactor = 1.0;
-    private bool _compensateGtkWebViewScaling;
-    private bool _webViewNavigationReady;
-    private bool _isFocusMode;
-    private WindowState _windowStateBeforeFocus = WindowState.Normal;
-    private ReaderEmptyView? _activeRecentFilesView;
-    private SettingsView? _activeSettingsView;
-    private AboutView? _activeAboutView;
-    private readonly IPlatformSettings? _platformSettings;
+    private ReaderViewMode _view;
 
-    public MainWindow()
-        : this([])
-    {
-    }
+    private string? _file;
+    private Uri? _pageUri;
+    private int _pageVersion;
+    private bool _pageReady;
+    private double? _restoreScroll;
+    private FileSystemWatcher? _watcher;
+    private double _zoom = 1.0;
+    private bool _compensateGtkScaling;
+    private bool _focus;
+    private bool _sidebarWanted = true;
+    private WindowState _stateBeforeFocus = WindowState.Maximized;
+    private bool _fillingLists;
 
-    public MainWindow(string[] launchArguments)
+    public MainWindow() : this([]) { }
+
+    public MainWindow(IReadOnlyList<string> files)
     {
         InitializeComponent();
-        if (OperatingSystem.IsLinux())
+        _preferences = _store.Load();
+        _view = _preferences.ViewMode;
+
+        // Reader is tested against WebKitGTK; do not fall back to WPE WebKit.
+        if (OperatingSystem.IsLinux()) Web.AdapterPreference = [WebViewAdapterType.WebKitGtk];
+        Web.EnvironmentRequested += OnWebEnvironment;
+        Web.NavigationStarted += OnNavigating;
+        Web.NavigationCompleted += OnNavigated;
+        Web.NewWindowRequested += (_, e) => { e.Handled = true; OpenOutside(e.Request); };
+        Web.WebMessageReceived += async (_, e) => await OnPageKeyAsync(e.Body);
+
+        OpenButton.Click += async (_, _) => await PickFileAsync();
+        Empty.OpenRequested += async (_, _) => await PickFileAsync();
+        Empty.FileRequested += async path => await OpenFileAsync(path);
+        Empty.ClearRequested += (_, _) => ClearRecent();
+        Recent.SelectionChanged += async (_, _) =>
         {
-            // Reader is tested against WebKitGTK; do not fall back to WPE WebKit.
-            ReaderWebView.AdapterPreference = [WebViewAdapterType.WebKitGtk];
-        }
-        var cacheRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
-            "Openza",
-            "Reader");
-        _htmlDocumentStore = new TempHtmlDocumentStore(cacheRoot);
-        _platformSettings = this.GetPlatformSettings();
-        if (_platformSettings is not null)
-        {
-            _platformSettings.ColorValuesChanged += OnPlatformColorValuesChanged;
-        }
-        _preferences = _preferencesStore.Load();
-        _viewMode = _preferences.ViewMode;
-        ScalingChanged += async (_, _) => await ApplyZoomAsync();
-        ActualThemeVariantChanged += async (_, _) =>
-        {
-            if (_currentFilePath is not null)
-            {
-                await LoadDocumentAsync(_currentFilePath, addToRecent: false);
-            }
+            if (!_fillingLists && Recent.SelectedItem is RecentFile recent) await OpenFileAsync(recent.Path);
         };
-        EmptyState.OpenFileRequested += OnEmptyStateOpenFileRequested;
-        EmptyState.ClearRecentFilesRequested += OnClearRecentFilesRequested;
-        EmptyState.RecentFileInvoked += OnRecentFileInvoked;
-        ApplyPreferences();
-        RefreshRecentFiles();
-
-        var launchFile = launchArguments.FirstOrDefault(IsMarkdownFile);
-        if (launchFile is not null)
+        Contents.SelectionChanged += async (_, _) =>
         {
-            Opened += async (_, _) => await LoadDocumentAsync(Path.GetFullPath(launchFile), addToRecent: true);
-        }
+            if (!_fillingLists && Contents.SelectedItem is ContentsEntry entry) await ScrollToAsync(entry.Id);
+        };
+        SettingsButton.Click += (_, _) => ShowSettings();
+        AboutButton.Click += (_, _) => ShowAbout();
+        SidebarButton.Click += (_, _) => { _sidebarWanted = !Sidebar.IsVisible; UpdateSidebar(forced: _sidebarWanted); };
+        PreviewView.Click += (_, _) => SetView(ReaderViewMode.Preview);
+        RawView.Click += (_, _) => SetView(ReaderViewMode.Raw);
+        SplitView.Click += (_, _) => SetView(ReaderViewMode.SideBySide);
+        FindButton.Click += (_, _) => ShowFind();
+        FindNext.Click += async (_, _) => await FindAsync(1);
+        FindPrevious.Click += async (_, _) => await FindAsync(-1);
+        FindClose.Click += async (_, _) => await CloseFindAsync();
+        FindBox.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            await FindAsync(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+        };
+        ReloadItem.Click += async (_, _) => await ReloadAsync();
+        CopyItem.Click += async (_, _) => await CopyAsync();
+        EditorItem.Click += async (_, _) => await OpenInEditorAsync();
+        ZoomInItem.Click += async (_, _) => await ZoomAsync(0.1);
+        ZoomOutItem.Click += async (_, _) => await ZoomAsync(-0.1);
+        FocusItem.Click += (_, _) => SetFocusMode(true);
+        ExitFocusButton.Click += (_, _) => SetFocusMode(false);
+        MessageClose.Click += (_, _) => MessageBar.IsVisible = false;
+        MessageAction.Click += (_, _) => Desktop.Open("https://developer.microsoft.com/microsoft-edge/webview2/");
+
+        AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            var path = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).FirstOrDefault(IsMarkdown);
+            if (path is not null) await OpenFileAsync(path);
+        });
+        SizeChanged += (_, _) => UpdateSidebar();
+        ScalingChanged += async (_, _) => await ApplyZoomAsync();
+        ActualThemeVariantChanged += async (_, _) => await ReloadAsync();
+        _reloadTimer.Tick += async (_, _) => { _reloadTimer.Stop(); await OnFileChangedAsync(); };
+        Closed += (_, _) => _watcher?.Dispose();
+        Opened += async (_, _) =>
+        {
+            if (!Desktop.HasWebView2())
+                ShowMessage("Install or repair Microsoft Edge WebView2 Runtime to show the preview.", offerWebView: true);
+            if (files.FirstOrDefault(IsMarkdown) is { } first) await OpenFileAsync(Path.GetFullPath(first));
+        };
+
+        RefreshRecent();
+        ShowDocument();
     }
 
-    protected override void OnClosed(EventArgs e)
+    private sealed record ContentsEntry(string Id, string Title, int Level)
     {
-        _reloadDebounce?.Cancel();
-        _reloadDebounce?.Dispose();
-        _fileWatcher?.Dispose();
-        if (_platformSettings is not null)
-        {
-            _platformSettings.ColorValuesChanged -= OnPlatformColorValuesChanged;
-        }
-        base.OnClosed(e);
+        public Thickness Indent => new(Math.Max(0, Level - 1) * 14, 0, 0, 0);
     }
 
-    private async void OnOpenClicked(object? sender, RoutedEventArgs e)
+    private static bool IsMarkdown(string? path) =>
+        path is not null && Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown";
+
+    private static string ReadPageScript()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("page.js")!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    private async Task PickFileAsync()
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open Markdown file",
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Markdown")
-                {
-                    Patterns = ["*.md", "*.markdown"],
-                    MimeTypes = ["text/markdown", "text/plain"]
-                }
-            ]
+            FileTypeFilter = [new FilePickerFileType("Markdown") { Patterns = ["*.md", "*.markdown"] }]
         });
-
-        var path = files.FirstOrDefault()?.TryGetLocalPath();
-        if (path is not null)
-        {
-            await LoadDocumentAsync(path, addToRecent: true);
-        }
+        if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path) await OpenFileAsync(path);
     }
 
-    private void OnRecentClicked(object? sender, RoutedEventArgs e)
+    private async Task OpenFileAsync(string path)
     {
-        var view = new ReaderEmptyView();
-        view.OpenFileRequested += OnEmptyStateOpenFileRequested;
-        view.ClearRecentFilesRequested += OnClearRecentFilesRequested;
-        view.RecentFileInvoked += OnRecentFileInvoked;
-        view.SetRecentFiles(GetRecentFileViews());
-        _activeRecentFilesView = view;
-        ShowWorkspace("Recent files", "Open a recent Markdown document or choose another file.", view);
-    }
-
-    private async void OnReloadClicked(object? sender, RoutedEventArgs e)
-    {
-        if (_currentFilePath is not null)
+        if (!File.Exists(path) || !IsMarkdown(path))
         {
-            await LoadDocumentAsync(_currentFilePath, addToRecent: false);
-        }
-    }
-
-    private void OnViewModeChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (ViewModePicker.SelectedItem is not ComboBoxItem { Tag: string tag }
-            || !Enum.TryParse<ReaderViewMode>(tag, ignoreCase: true, out var mode))
-        {
+            ShowMessage("The selected Markdown file no longer exists.");
             return;
         }
 
-        _viewMode = mode;
-        UpdateDocumentLayout();
+        MessageBar.IsVisible = false;
+        await CloseFindAsync();
+        _file = path;
+        _view = _preferences.ViewMode;
+        ClosePage();
+        if (!await RenderAsync(keepScroll: false)) return;
+        Watch(path);
+        _store.AddRecentFile(path);
+        RefreshRecent();
     }
 
-    private void OnTocToggled(object? sender, RoutedEventArgs e)
+    private async Task<bool> RenderAsync(bool keepScroll)
     {
-        SetTocVisible(TocToggle.IsChecked == true);
-    }
-
-    private async void OnFindClicked(object? sender, RoutedEventArgs e)
-    {
-        await FindNextAsync();
-    }
-
-    private async void OnFindTextKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
+        if (_file is null) return false;
+        try
         {
-            e.Handled = true;
-            await FindNextAsync();
+            var scroll = keepScroll ? await ReadScrollAsync() : null;
+            var markdown = await File.ReadAllTextAsync(_file);
+            var result = _renderer.Render(markdown, _file, _preferences.AllowRemoteImages);
+            var html = _shell.Build(result, Path.GetFileName(_file), PageTheme(), _preferences.AllowRemoteImages, PageScript);
+            var uri = await _pages.WriteAsync(_file, html);
+
+            RawText.Text = markdown;
+            DocumentName.Text = Path.GetFileName(_file);
+            Title = $"{Path.GetFileName(_file)} - Openza Reader";
+            Stats.Text = _preferences.ShowDocumentStats ? Describe(result.Stats) : "";
+            _fillingLists = true;
+            Contents.ItemsSource = result.TocItems.Select(i => new ContentsEntry(i.Id, i.Title, i.Level)).ToList();
+            _fillingLists = false;
+
+            _restoreScroll = scroll;
+            _pageReady = false;
+            // The file name stays the same, so a new query makes the web view load it again.
+            _pageUri = new UriBuilder(uri) { Query = "v=" + ++_pageVersion }.Uri;
+            ShowDocument();
+            Web.Navigate(_pageUri);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ShowMessage("The document could not be opened.");
+            return false;
         }
     }
 
-    private async Task FindNextAsync()
+    private static string Describe(DocumentStats stats) => string.Join(" · ",
+        stats.WordCount == 1 ? "1 word" : $"{stats.WordCount:N0} words",
+        $"{stats.EstimatedReadMinutes} min read",
+        stats.HeadingCount == 1 ? "1 heading" : $"{stats.HeadingCount:N0} headings");
+
+    private string PageTheme() => _preferences.Theme switch
     {
-        var query = FindTextBox.Text?.Trim();
-        var markdown = RawMarkdown.Text ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(query) || markdown.Length == 0)
+        ReaderColorTheme.Light => "light",
+        ReaderColorTheme.Dark => "dark",
+        ReaderColorTheme.Sepia => "sepia",
+        _ => ActualThemeVariant == ThemeVariant.Dark ? "dark" : "light"
+    };
+
+    // Which of the three areas is on screen, and what the header offers for it.
+    private void ShowDocument()
+    {
+        var page = Page.IsVisible;
+        var open = _file is not null && !page;
+        DocumentHost.IsVisible = open;
+        Empty.IsVisible = _file is null && !page;
+        DocumentCommands.IsVisible = open;
+        Stats.IsVisible = open;
+        if (_file is null && !page)
         {
+            DocumentName.Text = "";
+            Title = "Openza Reader";
+        }
+
+        var raw = _view is ReaderViewMode.Raw or ReaderViewMode.SideBySide;
+        var preview = _view is ReaderViewMode.Preview or ReaderViewMode.SideBySide;
+        RawText.IsVisible = raw;
+        Web.IsVisible = open && preview;
+        Splitter.IsVisible = raw && preview;
+        DocumentHost.ColumnDefinitions[0].Width = raw ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        DocumentHost.ColumnDefinitions[2].Width = preview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        PreviewView.Classes.Set("on", _view == ReaderViewMode.Preview);
+        RawView.Classes.Set("on", _view == ReaderViewMode.Raw);
+        SplitView.Classes.Set("on", _view == ReaderViewMode.SideBySide);
+        ContentsLabel.IsVisible = Contents.IsVisible = open && preview && Contents.ItemCount > 0;
+        if (!open || !preview) FindBar.IsVisible = false;
+        UpdateSidebar();
+    }
+
+    private void UpdateSidebar(bool forced = false)
+    {
+        // A narrow window gives the room to the text unless the sidebar is asked for.
+        Sidebar.IsVisible = !_focus && _sidebarWanted && (forced || Bounds.Width == 0 || Bounds.Width >= SidebarBreakpoint);
+    }
+
+    private void SetView(ReaderViewMode view)
+    {
+        _view = view;
+        ShowDocument();
+    }
+
+    private void RefreshRecent()
+    {
+        var files = _store.LoadRecentFiles().Select(p => new RecentFile(p)).ToList();
+        _fillingLists = true;
+        Recent.ItemsSource = files;
+        _fillingLists = false;
+        RecentLabel.IsVisible = Recent.IsVisible = files.Count > 0;
+        Empty.SetRecent(files);
+    }
+
+    private void ClearRecent()
+    {
+        _store.ClearRecentFiles();
+        RefreshRecent();
+    }
+
+    private void ShowSettings()
+    {
+        var view = new SettingsView(_preferences, _store.LoadRecentFiles().Count);
+        view.Changed += async () =>
+        {
+            _store.Save(_preferences);
+            await ReloadAsync();
+        };
+        view.ClearRequested += ClearRecent;
+        ShowPage("Settings", view);
+    }
+
+    private void ShowAbout() => ShowPage("About", new AboutView(Desktop.Version, url => Desktop.Open(url)));
+
+    private void ShowPage(string name, Control content)
+    {
+        SetFocusMode(false);
+        PageContent.Content = content;
+        Page.IsVisible = true;
+        ShowDocument();
+        DocumentName.Text = name;
+    }
+
+    private void ClosePage()
+    {
+        if (!Page.IsVisible) return;
+        Page.IsVisible = false;
+        PageContent.Content = null;
+        DocumentName.Text = _file is null ? "" : Path.GetFileName(_file);
+        ShowDocument();
+    }
+
+    // ----- the page -----
+
+    private async Task<string?> RunAsync(string script)
+    {
+        if (!_pageReady) return null;
+        try { return await Web.InvokeScript(script); }
+        catch (InvalidOperationException) { _pageReady = false; return null; }
+    }
+
+    // Script results arrive as JSON text on some engines and as the bare value on others.
+    private static string? Text(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value[0] != '"') return value;
+        try { return JsonSerializer.Deserialize<string>(value); }
+        catch (JsonException) { return value; }
+    }
+
+    private async Task<double?> ReadScrollAsync()
+    {
+        var value = Text(await RunAsync("String(window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight))"));
+        return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio) ? ratio : null;
+    }
+
+    private Task ScrollToAsync(string id) => RunAsync(
+        $"(function(){{var e=document.getElementById({JsonSerializer.Serialize(id)});if(e)e.scrollIntoView({{block:'start'}});}})()");
+
+    private void OnNavigating(object? sender, WebViewNavigationStartingEventArgs e)
+    {
+        var uri = e.Request;
+        if (uri is null || uri.Scheme == "about") return;
+        if (_pageUri is not null && uri.IsFile && string.Equals(uri.LocalPath, _pageUri.LocalPath,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             return;
-        }
-
-        if (ReaderWebView.IsVisible && _webViewNavigationReady && _currentHtmlUri is not null)
-        {
-            if (_currentRenderResult is null || _currentFilePath is null)
-            {
-                return;
-            }
-
-            if (!string.Equals(query, _lastSearchQuery, StringComparison.OrdinalIgnoreCase))
-            {
-                _lastSearchQuery = query;
-                _nextSearchOccurrence = 0;
-            }
-
-            var highlighted = HtmlTextHighlighter.HighlightOccurrence(
-                _renderedHtmlBody,
-                query,
-                _nextSearchOccurrence);
-            if (!highlighted.Found)
-            {
-                _nextSearchOccurrence = 0;
-                ShowMessage($"No matches found for '{query}'.");
-                return;
-            }
-
-            var highlightedResult = _currentRenderResult with { HtmlBody = highlighted.Html };
-            var html = _htmlShellBuilder.Build(
-                highlightedResult,
-                Path.GetFileName(_currentFilePath),
-                ResolveReaderTheme(),
-                _preferences.AllowRemoteImages);
-            Uri htmlUri;
-            try
-            {
-                htmlUri = await _htmlDocumentStore.WriteAsync(_currentFilePath, html);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                ShowMessage("The search result could not be shown. Try again.");
-                return;
-            }
-
-            _nextSearchOccurrence = highlighted.MatchIndex + 1;
-            _currentHtmlUri = htmlUri;
-            _pendingNavigationMessage = $"Match {highlighted.MatchIndex + 1} of {highlighted.MatchCount}.";
-            ReaderWebView.Navigate(CreateVersionedDocumentUri(htmlUri, HtmlTextHighlighter.MatchElementId));
-            return;
-        }
-
-        var startIndex = Math.Clamp(
-            Math.Max(RawMarkdown.SelectionStart, RawMarkdown.SelectionEnd),
-            0,
-            markdown.Length);
-        var matchIndex = markdown.IndexOf(query, startIndex, StringComparison.OrdinalIgnoreCase);
-        if (matchIndex < 0 && startIndex > 0)
-        {
-            matchIndex = markdown.IndexOf(query, 0, StringComparison.OrdinalIgnoreCase);
-        }
-
-        if (matchIndex < 0)
-        {
-            ShowMessage($"No matches found for '{query}'.");
-            return;
-        }
-
-        RawMarkdown.Focus();
-        RawMarkdown.SelectionStart = matchIndex;
-        RawMarkdown.SelectionEnd = matchIndex + query.Length;
-        RawMarkdown.CaretIndex = matchIndex + query.Length;
-
-        HideMessage();
+        e.Cancel = true;
+        OpenOutside(uri);
     }
 
-    private void OnSettingsClicked(object? sender, RoutedEventArgs e)
+    private async void OnNavigated(object? sender, WebViewNavigationCompletedEventArgs e)
     {
-        var view = new SettingsView();
-        view.Load(_preferences);
-        view.PreferencesChanged += OnWorkspacePreferencesChanged;
-        view.ClearRecentFilesRequested += OnClearRecentFilesRequested;
-        _activeSettingsView = view;
-        ShowWorkspace("Settings", "Reader preferences and local app data.", view);
-    }
-
-    private void OnAboutClicked(object? sender, RoutedEventArgs e)
-    {
-        var view = new AboutView();
-        view.LinkRequested += OnAboutLinkRequested;
-        _activeAboutView = view;
-        ShowWorkspace(
-            "About Openza Reader",
-            "Version, project links, license, and security information.",
-            view);
-    }
-
-    private async void OnWorkspacePreferencesChanged(object? sender, ReaderPreferences updated)
-    {
-        updated.RecentFiles = [.. _preferences.RecentFiles];
-        _preferences = updated;
-        var saved = _preferencesStore.Save(_preferences);
-        ApplyPreferences();
-        if (_currentFilePath is not null)
-        {
-            await LoadDocumentAsync(_currentFilePath, addToRecent: false);
-        }
-
-        if (!saved)
-        {
-            ShowMessage(SettingsNotSavedMessage);
-        }
-    }
-
-    private void OnAboutLinkRequested(object? sender, string uri)
-    {
-        TryOpenWithDesktop(uri, "The link could not be opened by the desktop.");
-    }
-
-    private async void OnZoomOutClicked(object? sender, RoutedEventArgs e)
-    {
-        _zoomFactor = Math.Max(0.5, _zoomFactor - 0.1);
+        _pageReady = e.IsSuccess;
+        if (!e.IsSuccess) return;
         await ApplyZoomAsync();
+        if (_restoreScroll is { } ratio)
+        {
+            _restoreScroll = null;
+            await RunAsync($"window.scrollTo(0, Math.max(0, document.documentElement.scrollHeight - window.innerHeight) * {ratio.ToString(CultureInfo.InvariantCulture)})");
+        }
     }
 
-    private async void OnZoomInClicked(object? sender, RoutedEventArgs e)
+    private void OpenOutside(Uri? uri)
     {
-        _zoomFactor = Math.Min(2.5, _zoomFactor + 0.1);
+        if (uri?.Scheme is "http" or "https" or "mailto" && !Desktop.Open(uri.AbsoluteUri))
+            ShowMessage("The link could not be opened.");
+    }
+
+    private void OnWebEnvironment(object? sender, WebViewEnvironmentRequestedEventArgs e)
+    {
+        if (e is WindowsWebView2EnvironmentRequestedEventArgs windows)
+        {
+            // The installed app's own folder is read-only, so the web view keeps its data with the cache.
+            windows.UserDataFolder = Path.Combine(Desktop.CacheFolder, "WebView2");
+        }
+        else if (e is GtkWebViewEnvironmentRequestedEventArgs gtk)
+        {
+            // Keep WebKitGTK inside Avalonia's own drawing; its child window can cover the toolbar.
+            var native = Environment.GetEnvironmentVariable("OPENZA_READER_WEBVIEW_HOSTING") == "native";
+            _compensateGtkScaling = !native;
+            gtk.ExperimentalOffscreen = !native;
+            gtk.EphemeralDataManager = true;
+            gtk.DisableCache = true;
+        }
+    }
+
+    // ----- commands -----
+
+    private async Task ReloadAsync()
+    {
+        if (_file is null) return;
+        if (!File.Exists(_file)) { ShowMessage("The current file no longer exists."); return; }
+        await RenderAsync(keepScroll: true);
+    }
+
+    private async Task CopyAsync()
+    {
+        var text = _view == ReaderViewMode.Raw || !string.IsNullOrEmpty(RawText.SelectedText) && RawText.IsVisible
+            ? RawText.SelectedText
+            : Text(await RunAsync("window.getSelection().toString()"));
+        if (!string.IsNullOrEmpty(text) && Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
+    }
+
+    private async Task OpenInEditorAsync()
+    {
+        if (_file is null) return;
+        if (!await Desktop.OpenInEditorAsync(_file, TryGetPlatformHandle()?.Handle ?? IntPtr.Zero))
+            ShowMessage("No app could be opened for this Markdown file.");
+    }
+
+    private async Task ZoomAsync(double step)
+    {
+        _zoom = Math.Clamp(_zoom + step, 0.5, 2.5);
+        RawText.FontSize = 14 * _zoom;
         await ApplyZoomAsync();
     }
 
     private async Task ApplyZoomAsync()
     {
-        if (ReaderWebView.IsVisible && _webViewNavigationReady && _currentHtmlUri is not null)
-        {
-            var platformScale = _compensateGtkWebViewScaling ? RenderScaling : 1.0;
-            var zoom = (_zoomFactor * platformScale).ToString(CultureInfo.InvariantCulture);
-            try
-            {
-                await ReaderWebView.InvokeScript($"document.documentElement.style.zoom = '{zoom}'");
-            }
-            catch (InvalidOperationException)
-            {
-                _webViewNavigationReady = false;
-            }
-        }
+        // The offscreen GTK surface is sized in physical pixels, so match the window's scale there.
+        var zoom = _zoom * (_compensateGtkScaling ? RenderScaling : 1.0);
+        await RunAsync($"document.documentElement.style.zoom = '{zoom.ToString(CultureInfo.InvariantCulture)}'");
     }
 
-    private async void OnCopyClicked(object? sender, RoutedEventArgs e)
+    private void ShowFind()
     {
-        var selectedText = _viewMode is ReaderViewMode.Raw
-            || (_viewMode is ReaderViewMode.SideBySide && RawMarkdown.IsKeyboardFocusWithin)
-            ? RawMarkdown.SelectedText
-            : null;
-        if (string.IsNullOrEmpty(selectedText) && ReaderWebView.IsVisible)
-        {
-            var scriptResult = await ReaderWebView.InvokeScript("window.getSelection().toString()");
-            selectedText = NormalizeScriptString(scriptResult);
-        }
-
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (!string.IsNullOrEmpty(selectedText) && clipboard is not null)
-        {
-            await clipboard.SetTextAsync(selectedText);
-        }
+        if (!DocumentHost.IsVisible) return;
+        if (_view == ReaderViewMode.Raw) { FindBar.IsVisible = true; FindCount.Text = ""; }
+        else FindBar.IsVisible = true;
+        FindBox.Focus();
+        FindBox.SelectAll();
     }
 
-    private void OnOpenExternalClicked(object? sender, RoutedEventArgs e)
+    private async Task FindAsync(int step)
     {
-        if (_currentFilePath is null)
+        var query = FindBox.Text ?? "";
+        if (query.Length == 0) return;
+        if (_view == ReaderViewMode.Raw)
         {
-            ShowMessage("Open a Markdown file before choosing an editor.");
+            FindInRaw(query, step);
             return;
         }
 
-        TryOpenWithDesktop(_currentFilePath, "No installed application could open this Markdown file.");
+        var found = Text(await RunAsync($"window.openzaFind({JsonSerializer.Serialize(query)}, {step})"));
+        FindCount.Text = found == "0/0" ? "No match" : found?.Replace("/", " of ") ?? "";
     }
 
-    private void OnFocusClicked(object? sender, RoutedEventArgs e)
+    private void FindInRaw(string query, int step)
     {
-        SetFocusMode(FocusToggle.IsChecked == true);
+        var text = RawText.Text ?? "";
+        var found = new List<int>();
+        for (var i = text.IndexOf(query, StringComparison.OrdinalIgnoreCase); i >= 0;
+             i = text.IndexOf(query, i + query.Length, StringComparison.OrdinalIgnoreCase))
+            found.Add(i);
+        if (found.Count == 0) { FindCount.Text = "No match"; return; }
+        var from = RawText.SelectionStart;
+        var index = step > 0 ? found.FindIndex(i => i > from || i == from && RawText.SelectionEnd == from)
+            : found.FindLastIndex(i => i < from);
+        if (index < 0) index = step > 0 ? 0 : found.Count - 1;
+        RawText.CaretIndex = found[index];
+        RawText.SelectionStart = found[index];
+        RawText.SelectionEnd = found[index] + query.Length;
+        FindCount.Text = $"{index + 1} of {found.Count}";
     }
 
-    private void OnExitFocusClicked(object? sender, RoutedEventArgs e)
+    private async Task CloseFindAsync()
     {
-        SetFocusMode(false);
+        FindBar.IsVisible = false;
+        FindCount.Text = "";
+        await RunAsync("window.openzaFindClear()");
     }
 
-    private void SetFocusMode(bool enabled)
+    private void SetFocusMode(bool on)
     {
-        if (_isFocusMode == enabled)
+        if (_focus == on || on && !DocumentHost.IsVisible) return;
+        _focus = on;
+        Header.IsVisible = !on;
+        ExitFocusButton.IsVisible = on;
+        if (on)
         {
-            return;
-        }
-
-        _isFocusMode = enabled;
-        FocusToggle.IsChecked = enabled;
-        if (enabled)
-        {
-            HideWorkspace();
-        }
-
-        HeaderBar.IsVisible = !enabled;
-        CommandBar.IsVisible = !enabled;
-        MessageBar.IsVisible = !enabled && !string.IsNullOrEmpty(MessageText.Text);
-        FocusExitButton.IsVisible = enabled;
-        SetTocVisible(!enabled && TocToggle.IsChecked == true);
-
-        if (enabled)
-        {
-            _windowStateBeforeFocus = WindowState;
+            _stateBeforeFocus = WindowState;
             WindowState = WindowState.FullScreen;
         }
         else
         {
-            WindowState = _windowStateBeforeFocus;
-            SetTocVisible(TocList.ItemCount > 0 && Bounds.Width >= 900);
+            WindowState = _stateBeforeFocus;
         }
+
+        UpdateSidebar();
     }
 
-    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    private async void OnKeys(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F11)
+        var command = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        var key = e.Key switch
         {
-            e.Handled = true;
-            SetFocusMode(!_isFocusMode);
-        }
-        else if (e.Key == Key.Escape && _isFocusMode)
-        {
-            e.Handled = true;
-            SetFocusMode(false);
-        }
-        else if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.F)
-        {
-            e.Handled = true;
-            FindTextBox.Focus();
-            FindTextBox.SelectAll();
-        }
-        else if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.O)
-        {
-            e.Handled = true;
-            OnOpenClicked(this, new RoutedEventArgs());
-        }
-    }
-
-    private void OnTocTapped(object? sender, TappedEventArgs e)
-    {
-        NavigateToTocSelection();
-    }
-
-    private void OnTocKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key is Key.Enter or Key.Space)
-        {
-            e.Handled = true;
-            NavigateToTocSelection();
-        }
-    }
-
-    private async void NavigateToTocSelection()
-    {
-        if (TocList.SelectedItem is not TocItemView item
-            || !ReaderWebView.IsVisible
-            || !_webViewNavigationReady
-            || _currentHtmlUri is null)
-        {
-            return;
-        }
-
-        // Scroll inside the loaded page instead of navigating to a fragment URL.
-        // Fragment navigation reloads nothing, so WebKitGTK may never report completion.
-        var id = JsonSerializer.Serialize(item.Id);
-        try
-        {
-            await ReaderWebView.InvokeScript(
-                $"(function(){{var e=document.getElementById({id});if(e){{e.scrollIntoView({{block:'start'}});}}}})()");
-        }
-        catch (InvalidOperationException)
-        {
-            _webViewNavigationReady = false;
-        }
-    }
-
-    private void OnWebViewEnvironmentRequested(object? sender, WebViewEnvironmentRequestedEventArgs e)
-    {
-        if (OperatingSystem.IsLinux() && e is GtkWebViewEnvironmentRequestedEventArgs gtkEnvironment)
-        {
-            // GTK sizes the offscreen browser surface in physical pixels while Avalonia
-            // composes that bitmap in logical pixels. Match CSS sizing to the window scale.
-            var useNativeHosting = string.Equals(
-                Environment.GetEnvironmentVariable("OPENZA_READER_WEBVIEW_HOSTING"),
-                "native",
-                StringComparison.OrdinalIgnoreCase);
-            _compensateGtkWebViewScaling = !useNativeHosting;
-            // Keep WebKitGTK inside Avalonia's composition tree. The native X11 child-window
-            // backend can be positioned over the toolbar under Wayland/XWayland and consume
-            // pointer input intended for the reader controls.
-            gtkEnvironment.ExperimentalOffscreen = !useNativeHosting;
-            gtkEnvironment.EphemeralDataManager = true;
-            gtkEnvironment.DisableCache = true;
-        }
-    }
-
-    private void OnWebViewNavigationStarted(object? sender, WebViewNavigationStartingEventArgs e)
-    {
-        var uri = e.Request;
-        if (uri is not null && !IsCurrentGeneratedDocument(uri))
-        {
-            e.Cancel = true;
-            if (uri.Scheme is "http" or "https" or "mailto")
-            {
-                TryOpenWithDesktop(uri.AbsoluteUri, "The link could not be opened by the desktop.");
-            }
-
-            return;
-        }
-
-        if (IsSameDocumentNavigation(uri))
-        {
-            // In-page anchor links keep the loaded page; it stays ready for zoom and search.
-            return;
-        }
-
-        _webViewNavigationReady = false;
-        ShowMessage("Rendering document…");
-
-        _loadedDocumentUri = uri;
-    }
-
-    private bool IsSameDocumentNavigation(Uri? uri) =>
-        uri is not null
-        && _loadedDocumentUri is not null
-        && !string.IsNullOrEmpty(uri.Fragment)
-        && string.Equals(
-            uri.GetLeftPart(UriPartial.Query),
-            _loadedDocumentUri.GetLeftPart(UriPartial.Query),
-            StringComparison.Ordinal);
-
-    private void OnWebViewNavigationCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
-    {
-        if (!e.IsSuccess)
-        {
-            _webViewNavigationReady = false;
-            ShowMessage("The Markdown preview could not be rendered by the system WebView.");
-            return;
-        }
-
-        _webViewNavigationReady = true;
-        if (_pendingNavigationMessage is { } message)
-        {
-            _pendingNavigationMessage = null;
-            ShowMessage(message);
-        }
-        else
-        {
-            HideMessage();
-        }
-        _ = ApplyZoomAsync();
-    }
-
-    private void OnWebViewNewWindowRequested(object? sender, WebViewNewWindowRequestedEventArgs e)
-    {
+            Key.F11 => "focus",
+            Key.Escape when _focus || FindBar.IsVisible || Page.IsVisible => "escape",
+            Key.F when command => "find",
+            Key.O when command => "open",
+            Key.OemPlus or Key.Add when command => "zoom-in",
+            Key.OemMinus or Key.Subtract when command => "zoom-out",
+            _ => null
+        };
+        if (key is null) return;
         e.Handled = true;
-        var uri = e.Request;
-        if (uri?.Scheme is "http" or "https" or "mailto")
+        await OnPageKeyAsync(key);
+    }
+
+    private async Task OnPageKeyAsync(string? key)
+    {
+        switch (key)
         {
-            TryOpenWithDesktop(uri.AbsoluteUri, "The link could not be opened by the desktop.");
+            case "focus": SetFocusMode(!_focus); break;
+            case "escape" when FindBar.IsVisible: await CloseFindAsync(); break;
+            case "escape" when _focus: SetFocusMode(false); break;
+            case "escape": ClosePage(); break;
+            case "find": ShowFind(); break;
+            case "open": await PickFileAsync(); break;
+            case "zoom-in": await ZoomAsync(0.1); break;
+            case "zoom-out": await ZoomAsync(-0.1); break;
         }
     }
 
-    private async void OnFilesDropped(object? sender, DragEventArgs e)
-    {
-        var files = e.DataTransfer.TryGetFiles();
-        var path = files?.Select(file => file.TryGetLocalPath()).FirstOrDefault(IsMarkdownFile);
-        if (path is not null)
-        {
-            await LoadDocumentAsync(path, addToRecent: true);
-        }
-    }
+    // ----- the file on disk -----
 
-    private async Task LoadDocumentAsync(string path, bool addToRecent)
+    private void Watch(string path)
     {
+        _watcher?.Dispose();
         try
         {
-            if (!File.Exists(path) || !IsMarkdownFile(path))
+            _watcher = new FileSystemWatcher(Path.GetDirectoryName(path)!, Path.GetFileName(path))
             {
-                ShowMessage("Choose an existing .md or .markdown file.");
-                return;
-            }
-
-            var markdown = await File.ReadAllTextAsync(path);
-            var result = _markdownRenderer.Render(markdown, path, _preferences.AllowRemoteImages);
-            var readerTheme = ResolveReaderTheme();
-            var html = _htmlShellBuilder.Build(result, Path.GetFileName(path), readerTheme, _preferences.AllowRemoteImages);
-            var htmlUri = await _htmlDocumentStore.WriteAsync(path, html);
-
-            _currentFilePath = path;
-            _currentHtmlUri = htmlUri;
-            _currentRenderResult = result;
-            _renderedHtmlBody = result.HtmlBody;
-            _lastSearchQuery = string.Empty;
-            _nextSearchOccurrence = 0;
-            _pendingNavigationMessage = null;
-            if (addToRecent)
-            {
-                HideWorkspace();
-                _viewMode = _preferences.ViewMode;
-                SelectTag(ViewModePicker, _viewMode.ToString());
-            }
-            RawMarkdown.Text = markdown;
-            _webViewNavigationReady = false;
-            // The cache path is the same for every render of this file, so navigate to a
-            // versioned URI; setting Source to an equal value would not reload the preview.
-            _loadedDocumentUri = null;
-            ReaderWebView.Navigate(CreateVersionedDocumentUri(htmlUri));
-            var windowTitle = $"{Path.GetFileName(path)} - Openza Reader";
-            DocumentTitle.Text = windowTitle;
-            Title = windowTitle;
-            DocumentStatsText.Text = _preferences.ShowDocumentStats
-                ? FormatDocumentStats(result.Stats.WordCount, result.Stats.EstimatedReadMinutes, result.Stats.HeadingCount)
-                : string.Empty;
-            TocList.ItemsSource = result.TocItems.Select(item => new TocItemView(item.Id, item.Title, item.Level)).ToList();
-            TocToggle.IsEnabled = result.TocItems.Count > 0;
-            // Keep the native document surface hidden while Settings, About or Recent is open;
-            // HideWorkspace restores it.
-            DocumentHost.IsVisible = !PageWorkspace.IsVisible;
-            EmptyState.IsVisible = false;
-            UpdateDocumentLayout();
-            SetTocVisible(result.TocItems.Count > 0 && Bounds.Width >= 900);
-            ConfigureFileWatcher(path);
-
-            if (addToRecent)
-            {
-                if (!_preferencesStore.AddRecentFile(_preferences, path))
-                {
-                    ShowMessage(SettingsNotSavedMessage);
-                }
-                RefreshRecentFiles();
-            }
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName
+            };
+            FileSystemEventHandler changed = (_, _) => Dispatcher.UIThread.Post(() => { _reloadTimer.Stop(); _reloadTimer.Start(); });
+            _watcher.Changed += changed;
+            _watcher.Created += changed;
+            _watcher.Deleted += changed;
+            _watcher.Renamed += (s, e) => changed(s, e);
+            _watcher.EnableRaisingEvents = true;
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or ArgumentException)
         {
-            ShowMessage("Openza Reader does not have permission to read that file.");
-        }
-        catch (IOException exception)
-        {
-            ShowMessage($"The document could not be opened: {exception.Message}");
+            // Some network and cloud folders cannot be watched; Reload still works.
         }
     }
 
-    private void ConfigureFileWatcher(string path)
+    private async Task OnFileChangedAsync()
     {
-        _fileWatcher?.Dispose();
-        _fileWatcher = new FileSystemWatcher(Path.GetDirectoryName(path)!, Path.GetFileName(path))
+        if (_file is null) return;
+        if (File.Exists(_file))
         {
-            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
-            EnableRaisingEvents = true
-        };
-        _fileWatcher.Changed += OnWatchedFileChanged;
-        _fileWatcher.Created += OnWatchedFileChanged;
-        _fileWatcher.Renamed += OnWatchedFileChanged;
-        _fileWatcher.Deleted += OnWatchedFileChanged;
-    }
-
-    private void OnWatchedFileChanged(object sender, FileSystemEventArgs e)
-    {
-        _reloadDebounce?.Cancel();
-        _reloadDebounce?.Dispose();
-        var debounce = _reloadDebounce = new CancellationTokenSource();
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(350, debounce.Token);
-                await Dispatcher.UIThread.InvokeAsync(async () =>
-                {
-                    if (_currentFilePath is not null)
-                    {
-                        await LoadDocumentAsync(_currentFilePath, addToRecent: false);
-                    }
-                });
-            }
-            catch (OperationCanceledException)
-            {
-            }
-        });
-    }
-
-    private void UpdateDocumentLayout()
-    {
-        if (!DocumentHost.IsVisible)
-        {
+            MessageBar.IsVisible = false;
+            await RenderAsync(keepScroll: true);
             return;
         }
 
-        var showRaw = _viewMode is ReaderViewMode.Raw or ReaderViewMode.SideBySide;
-        var showPreview = _viewMode is ReaderViewMode.Preview or ReaderViewMode.SideBySide;
-        RawMarkdown.IsVisible = showRaw;
-        ReaderWebView.IsVisible = showPreview;
-        DocumentSplitter.IsVisible = _viewMode == ReaderViewMode.SideBySide;
-        DocumentHost.ColumnDefinitions[0].Width = showRaw ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        DocumentHost.ColumnDefinitions[1].Width = DocumentSplitter.IsVisible ? new GridLength(5) : new GridLength(0);
-        DocumentHost.ColumnDefinitions[2].Width = showPreview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        TocToggle.IsEnabled = showPreview && TocList.ItemCount > 0;
-        if (!showPreview)
-        {
-            SetTocVisible(false);
-        }
+        // Looked at only after a pause: many editors save by replacing the file.
+        _file = null;
+        _fillingLists = true;
+        Contents.ItemsSource = null;
+        _fillingLists = false;
+        RefreshRecent();
+        ShowDocument();
+        ShowMessage("The current file was deleted outside Openza Reader.");
     }
 
-    private void ApplyPreferences()
+    private void ShowMessage(string text, bool offerWebView = false)
     {
-        if (Application.Current is not null)
-        {
-            Application.Current.RequestedThemeVariant = IsHighContrastEnabled()
-                ? ThemeVariant.Default
-                : _preferences.Theme switch
-            {
-                ReaderColorTheme.Light => ThemeVariant.Light,
-                ReaderColorTheme.Dark => ThemeVariant.Dark,
-                _ => ThemeVariant.Default
-            };
-        }
-
-        SelectTag(ViewModePicker, _viewMode.ToString());
-        UpdateDocumentLayout();
-    }
-
-    private string ResolveReaderTheme()
-    {
-        if (IsHighContrastEnabled())
-        {
-            return ActualThemeVariant == ThemeVariant.Dark ? "dark" : "light";
-        }
-
-        return _preferences.Theme switch
-        {
-            ReaderColorTheme.Light => "light",
-            ReaderColorTheme.Dark => "dark",
-            ReaderColorTheme.Sepia => "sepia",
-            _ => ActualThemeVariant == ThemeVariant.Dark ? "dark" : "light"
-        };
-    }
-
-    private bool IsHighContrastEnabled() =>
-        _platformSettings?.GetColorValues().ContrastPreference == ColorContrastPreference.High;
-
-    private void OnPlatformColorValuesChanged(object? sender, PlatformColorValues e)
-    {
-        Dispatcher.UIThread.Post(ApplyPreferences);
-    }
-
-    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
-    {
-        if (e.NewSize.Width < 900)
-        {
-            SetTocVisible(false);
-        }
-        else if (TocToggle.IsChecked == true)
-        {
-            SetTocVisible(true);
-        }
-    }
-
-    private void SetTocVisible(bool visible)
-    {
-        var canShow = !_isFocusMode
-            && !PageWorkspace.IsVisible
-            && Bounds.Width >= 900
-            && _viewMode is ReaderViewMode.Preview or ReaderViewMode.SideBySide
-            && TocList.ItemCount > 0;
-        TocPane.IsVisible = visible && canShow;
-        TocToggle.IsChecked = TocPane.IsVisible;
-    }
-
-    private void ShowWorkspace(string title, string subtitle, Control content)
-    {
-        SetFocusMode(false);
-        // NativeWebView is not guaranteed to participate in normal sibling z-order on
-        // every Linux backend. Remove the document surface while a page workspace is
-        // open so WebKit cannot paint through Settings, About, or Recent files.
-        DocumentHost.IsVisible = false;
-        ReaderWebView.IsVisible = false;
-        EmptyState.IsVisible = false;
-        PageWorkspaceTitle.Text = title;
-        PageWorkspaceSubtitle.Text = subtitle;
-        PageWorkspaceContent.Content = content;
-        PageWorkspace.IsVisible = true;
-        SetTocVisible(false);
-    }
-
-    private void HideWorkspace()
-    {
-        if (_activeRecentFilesView is not null)
-        {
-            _activeRecentFilesView.OpenFileRequested -= OnEmptyStateOpenFileRequested;
-            _activeRecentFilesView.ClearRecentFilesRequested -= OnClearRecentFilesRequested;
-            _activeRecentFilesView.RecentFileInvoked -= OnRecentFileInvoked;
-            _activeRecentFilesView = null;
-        }
-
-        if (_activeSettingsView is not null)
-        {
-            _activeSettingsView.PreferencesChanged -= OnWorkspacePreferencesChanged;
-            _activeSettingsView.ClearRecentFilesRequested -= OnClearRecentFilesRequested;
-            _activeSettingsView = null;
-        }
-
-        if (_activeAboutView is not null)
-        {
-            _activeAboutView.LinkRequested -= OnAboutLinkRequested;
-            _activeAboutView = null;
-        }
-
-        PageWorkspaceContent.Content = null;
-        PageWorkspace.IsVisible = false;
-        DocumentHost.IsVisible = _currentFilePath is not null;
-        EmptyState.IsVisible = _currentFilePath is null;
-        UpdateDocumentLayout();
-        SetTocVisible(TocList.ItemCount > 0 && Bounds.Width >= 900);
-    }
-
-    private void OnCloseWorkspaceClicked(object? sender, RoutedEventArgs e) => HideWorkspace();
-
-    private void OnDismissMessageClicked(object? sender, RoutedEventArgs e) => HideMessage();
-
-    private void OnEmptyStateOpenFileRequested(object? sender, EventArgs e) => OnOpenClicked(this, new RoutedEventArgs());
-
-    private async void OnRecentFileInvoked(object? sender, string path) => await LoadDocumentAsync(path, addToRecent: true);
-
-    private void OnClearRecentFilesRequested(object? sender, EventArgs e)
-    {
-        _preferences.RecentFiles.Clear();
-        if (!_preferencesStore.Save(_preferences))
-        {
-            ShowMessage(SettingsNotSavedMessage);
-        }
-        RefreshRecentFiles();
-    }
-
-    private void RefreshRecentFiles()
-    {
-        _preferences.RecentFiles = _preferences.RecentFiles
-            .Where(File.Exists)
-            .Distinct(FilePathComparer)
-            .Take(8)
-            .ToList();
-        var recentFiles = GetRecentFileViews();
-        EmptyState.SetRecentFiles(recentFiles);
-        _activeRecentFilesView?.SetRecentFiles(recentFiles);
-        _activeSettingsView?.SetRecentFileCount(recentFiles.Count);
-    }
-
-    private IReadOnlyList<RecentFileView> GetRecentFileViews() =>
-        _preferences.RecentFiles.Select(path => new RecentFileView(path)).ToList();
-
-    private static string FormatDocumentStats(int wordCount, int estimatedReadMinutes, int headingCount)
-    {
-        var readTime = estimatedReadMinutes == 1 ? "1 min read" : $"{estimatedReadMinutes} min read";
-        var headings = headingCount == 1 ? "1 heading" : $"{headingCount:N0} headings";
-        return $"{wordCount:N0} words - {readTime} - {headings}";
-    }
-
-    private bool IsCurrentGeneratedDocument(Uri uri)
-    {
-        return _currentHtmlUri is not null
-            && uri.IsFile
-            && string.Equals(uri.LocalPath, _currentHtmlUri.LocalPath, StringComparison.Ordinal);
-    }
-
-    private static string? NormalizeScriptString(string? value)
-    {
-        if (string.IsNullOrEmpty(value) || value[0] != '"')
-        {
-            return value;
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<string>(value);
-        }
-        catch (JsonException)
-        {
-            return value;
-        }
-    }
-
-    private Uri CreateVersionedDocumentUri(Uri documentUri, string? fragment = null)
-    {
-        var builder = new UriBuilder(documentUri)
-        {
-            Query = $"render={++_renderVersion}",
-            Fragment = fragment is null ? string.Empty : Uri.EscapeDataString(fragment)
-        };
-        return builder.Uri;
-    }
-
-    private void TryOpenWithDesktop(string target, string errorMessage)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            ShowMessage(errorMessage);
-        }
-    }
-
-    private static bool IsMarkdownFile(string? path)
-    {
-        var extension = Path.GetExtension(path);
-        return string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(extension, ".markdown", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static void SelectTag(ComboBox comboBox, string value)
-    {
-        comboBox.SelectedItem = comboBox.Items
-            .OfType<ComboBoxItem>()
-            .FirstOrDefault(item => string.Equals(item.Tag as string, value, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private void ShowMessage(string message)
-    {
-        MessageText.Text = message;
+        MessageText.Text = text;
+        MessageAction.IsVisible = offerWebView;
         MessageBar.IsVisible = true;
     }
-
-    private void HideMessage()
-    {
-        MessageText.Text = string.Empty;
-        MessageBar.IsVisible = false;
-    }
-
 }

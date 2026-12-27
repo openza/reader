@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- The Windows build uses the Windows app APIs (settings of the installed package, the "open with" list). -->
+    <OpenzaReaderWindows Condition="'$(OpenzaReaderWindows)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">true</OpenzaReaderWindows>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFramework Condition="'$(OpenzaReaderWindows)' == 'true'">net10.0-windows10.0.19041.0</TargetFramework>
+    <EnableWindowsTargeting Condition="'$(OpenzaReaderWindows)' == 'true'">true</EnableWindowsTargeting>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>Openza.Reader.Avalonia</RootNamespace>
     <AssemblyName>Openza.Reader</AssemblyName>
@@ -16,7 +18,8 @@
     <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.2" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,5 +31,6 @@
     <Content Include="..\Openza.Reader\Assets\reader.css" Link="Assets\reader.css" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Openza.Reader\Assets\prism.css" Link="Assets\prism.css" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Openza.Reader\Assets\prism.js" Link="Assets\prism.js" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Page\page.js" LogicalName="page.js" />
   </ItemGroup>
 </Project>

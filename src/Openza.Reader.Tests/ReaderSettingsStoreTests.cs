@@ -1,0 +1,51 @@
+using Openza.Reader.Settings;
+using Xunit;
+
+namespace Openza.Reader.Tests;
+
+public sealed class ReaderSettingsStoreTests
+{
+    private sealed class Memory : ISettingValues
+    {
+        public readonly Dictionary<string, object> Values = [];
+        public object? Get(string key) => Values.GetValueOrDefault(key);
+        public void Set(string key, object value) => Values[key] = value;
+        public void Remove(string key) => Values.Remove(key);
+    }
+
+    [Fact]
+    public void Reads_what_the_first_Store_version_saved()
+    {
+        var file = Path.GetTempFileName();
+        var saved = new Memory();
+        saved.Values["DefaultViewMode"] = "SideBySide";
+        saved.Values["ReaderTheme"] = "Sepia";
+        saved.Values["RemoteImages"] = "Block";
+        saved.Values["ShowDocumentStats"] = false;
+        saved.Values["RecentFiles"] = System.Text.Json.JsonSerializer.Serialize(new[] { file, file + ".gone" });
+        var store = new ReaderSettingsStore(saved);
+
+        var preferences = store.Load();
+
+        Assert.Equal(ReaderViewMode.SideBySide, preferences.ViewMode);
+        Assert.Equal(ReaderColorTheme.Sepia, preferences.Theme);
+        Assert.False(preferences.AllowRemoteImages);
+        Assert.False(preferences.ShowDocumentStats);
+        Assert.Equal([file], store.LoadRecentFiles());
+        File.Delete(file);
+    }
+
+    [Fact]
+    public void Settings_file_keeps_values_between_runs()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var path = Path.Combine(folder, "settings.json");
+        new ReaderSettingsStore(new JsonSettingValues(path)).Save(new ReaderPreferences { Theme = ReaderColorTheme.Dark, ShowDocumentStats = false });
+
+        var again = new ReaderSettingsStore(new JsonSettingValues(path)).Load();
+
+        Assert.Equal(ReaderColorTheme.Dark, again.Theme);
+        Assert.False(again.ShowDocumentStats);
+        Directory.Delete(folder, recursive: true);
+    }
+}

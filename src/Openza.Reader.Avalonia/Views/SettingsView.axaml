@@ -1,80 +1,54 @@
-<UserControl
-    x:Class="Openza.Reader.Avalonia.Views.SettingsView"
-    xmlns="https://github.com/avaloniaui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    SizeChanged="OnSizeChanged">
-    <ScrollViewer x:Name="SettingsScrollViewer" Padding="106,0,36,36">
-        <StackPanel x:Name="SettingsContent" MaxWidth="1064" HorizontalAlignment="Left" Spacing="4">
-            <TextBlock Margin="1,28,0,6" FontWeight="SemiBold" Text="Reading" />
+<UserControl x:Class="Openza.Reader.Avalonia.Views.SettingsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="8">
+        <TextBlock Text="Reading" FontWeight="SemiBold" Margin="0,8,0,0" />
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,200" ColumnSpacing="16">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Default view" />
+                    <TextBlock Classes="secondary" FontSize="12" Text="The view used when a file opens." />
+                </StackPanel>
+                <ComboBox x:Name="ViewPicker" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
+        </Border>
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,200" ColumnSpacing="16">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Reader theme" />
+                    <TextBlock Classes="secondary" FontSize="12" Text="Colours of the page you read. High contrast in Windows still wins." />
+                </StackPanel>
+                <ComboBox x:Name="ThemePicker" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
+        </Border>
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,200" ColumnSpacing="16">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Remote images" />
+                    <TextBlock Classes="secondary" FontSize="12" Text="Block images from the web for privacy, or allow them." />
+                </StackPanel>
+                <ComboBox x:Name="ImagesPicker" Grid.Column="1" HorizontalAlignment="Stretch" />
+            </Grid>
+        </Border>
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,200" ColumnSpacing="16">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Document stats" />
+                    <TextBlock Classes="secondary" FontSize="12" Text="Word count, read time and headings beside the file name." />
+                </StackPanel>
+                <ToggleSwitch x:Name="StatsSwitch" Grid.Column="1" />
+            </Grid>
+        </Border>
 
-            <Border Padding="18" Background="{DynamicResource ThemeControlLowBrush}" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1" CornerRadius="6">
-                <Grid x:Name="DefaultViewRow" ColumnDefinitions="44,*,240" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-                    <TextBlock VerticalAlignment="Center" FontSize="20" Text="▤" />
-                    <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock FontWeight="SemiBold" Text="Default view" />
-                        <TextBlock Foreground="{DynamicResource ThemeForegroundLowBrush}" Text="Choose the view used when a file opens." TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ComboBox x:Name="DefaultViewPicker" Grid.Column="2" SelectionChanged="OnSettingChanged">
-                        <ComboBoxItem Content="Preview" Tag="Preview" />
-                        <ComboBoxItem Content="Raw" Tag="Raw" />
-                        <ComboBoxItem Content="Side by side" Tag="SideBySide" />
-                    </ComboBox>
-                </Grid>
-            </Border>
-
-            <Border Padding="18" Background="{DynamicResource ThemeControlLowBrush}" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1" CornerRadius="6">
-                <Grid x:Name="ThemeRow" ColumnDefinitions="44,*,240" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-                    <TextBlock VerticalAlignment="Center" FontSize="20" Text="◐" />
-                    <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock FontWeight="SemiBold" Text="Reader theme" />
-                        <TextBlock Foreground="{DynamicResource ThemeForegroundLowBrush}" Text="Affects rendered Markdown; system accessibility settings still win." TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ComboBox x:Name="ThemePicker" Grid.Column="2" SelectionChanged="OnSettingChanged">
-                        <ComboBoxItem Content="System" Tag="System" />
-                        <ComboBoxItem Content="Light" Tag="Light" />
-                        <ComboBoxItem Content="Dark" Tag="Dark" />
-                        <ComboBoxItem Content="Sepia" Tag="Sepia" />
-                    </ComboBox>
-                </Grid>
-            </Border>
-
-            <Border Padding="18" Background="{DynamicResource ThemeControlLowBrush}" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1" CornerRadius="6">
-                <Grid x:Name="RemoteImagesRow" ColumnDefinitions="44,*,240" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-                    <TextBlock VerticalAlignment="Center" FontSize="20" Text="◉" />
-                    <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock FontWeight="SemiBold" Text="Remote images" />
-                        <TextBlock Foreground="{DynamicResource ThemeForegroundLowBrush}" Text="Block remote images for privacy, or allow them for README compatibility." TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ComboBox x:Name="RemoteImagesPicker" Grid.Column="2" SelectionChanged="OnSettingChanged">
-                        <ComboBoxItem Content="Allow" Tag="Allow" />
-                        <ComboBoxItem Content="Block" Tag="Block" />
-                    </ComboBox>
-                </Grid>
-            </Border>
-
-            <Border Padding="18" Background="{DynamicResource ThemeControlLowBrush}" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1" CornerRadius="6">
-                <Grid x:Name="StatsRow" ColumnDefinitions="44,*,240" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-                    <TextBlock VerticalAlignment="Center" FontSize="20" Text="≡" />
-                    <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock FontWeight="SemiBold" Text="Document stats" />
-                        <TextBlock Foreground="{DynamicResource ThemeForegroundLowBrush}" Text="Show word count, estimated read time, and heading count in the title area." TextWrapping="Wrap" />
-                    </StackPanel>
-                    <CheckBox x:Name="DocumentStatsCheckBox" Grid.Column="2" IsCheckedChanged="OnSettingChanged" Content="Show document stats" />
-                </Grid>
-            </Border>
-
-            <TextBlock Margin="1,28,0,6" FontWeight="SemiBold" Text="Local data" />
-
-            <Border Padding="18" Background="{DynamicResource ThemeControlLowBrush}" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1" CornerRadius="6">
-                <Grid x:Name="RecentFilesRow" ColumnDefinitions="44,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-                    <TextBlock VerticalAlignment="Center" FontSize="20" Text="◷" />
-                    <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock x:Name="RecentFilesCountText" FontWeight="SemiBold" Text="No recent files" />
-                        <TextBlock Foreground="{DynamicResource ThemeForegroundLowBrush}" Text="Recent files stay local to this device." TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Button x:Name="ClearRecentFilesButton" Grid.Column="2" Click="OnClearRecentFilesClicked" Content="Clear" />
-                </Grid>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+        <TextBlock Text="Local data" FontWeight="SemiBold" Margin="0,16,0,0" />
+        <Border Classes="card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="RecentCount" />
+                    <TextBlock Classes="secondary" FontSize="12" Text="Recent files stay on this computer." />
+                </StackPanel>
+                <Button x:Name="ClearButton" Grid.Column="1" Content="Clear" />
+            </Grid>
+        </Border>
+    </StackPanel>
 </UserControl>

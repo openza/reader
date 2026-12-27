@@ -17,7 +17,8 @@ public sealed class HtmlShellBuilder
         _prismJs = ReadAsset("prism.js");
     }
 
-    public string Build(MarkdownRenderResult result, string documentName, string readerTheme, bool allowRemoteImages)
+    public string Build(MarkdownRenderResult result, string documentName, string readerTheme, bool allowRemoteImages,
+        string? appScript = null)
     {
         var title = WebUtility.HtmlEncode(result.Title ?? documentName);
         var theme = WebUtility.HtmlEncode(readerTheme);
@@ -46,6 +47,7 @@ public sealed class HtmlShellBuilder
               <script nonce="{{nonce}}">
               {{_prismJs}}
               Prism.highlightAll();
+              {{appScript}}
               </script>
             </body>
             </html>
