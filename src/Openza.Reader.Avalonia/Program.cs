@@ -12,8 +12,12 @@ internal static class Program
 
     public static AppBuilder BuildAvaloniaApp()
     {
-        return AppBuilder.Configure<App>()
-            .UsePlatformDetect()
+        var builder = AppBuilder.Configure<App>()
+            .UsePlatformDetect();
+        // For measuring memory on Windows: drawing without the graphics card.
+        if (Environment.GetEnvironmentVariable("OPENZA_READER_RENDER") == "software")
+            builder = builder.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] });
+        return builder
             .WithInterFont()
             .LogToTrace();
     }

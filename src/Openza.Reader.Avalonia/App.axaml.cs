@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
+using Avalonia.Threading;
 
 namespace Openza.Reader.Avalonia;
 
@@ -11,13 +12,9 @@ public sealed partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        // For pictures and checks; normally the app follows the system.
-        RequestedThemeVariant = Environment.GetEnvironmentVariable("OPENZA_READER_APP_THEME") switch
-        {
-            "light" => ThemeVariant.Light,
-            "dark" => ThemeVariant.Dark,
-            _ => ThemeVariant.Default
-        };
+        ApplyTheme();
+        if (PlatformSettings is { } settings)
+            settings.ColorValuesChanged += (_, _) => Dispatcher.UIThread.Post(ApplyTheme);
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var files = desktop.Args ?? [];
@@ -28,5 +25,24 @@ public sealed partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void ApplyTheme()
+    {
+        if (HighContrast.Current() is { } colors)
+        {
+            var variant = HighContrast.Variant(colors);
+            Resources.ThemeDictionaries[variant] = HighContrast.CreateResources(colors);
+            RequestedThemeVariant = variant;
+            return;
+        }
+
+        // The variable is for pictures and checks; normally the app follows the system.
+        RequestedThemeVariant = Environment.GetEnvironmentVariable("OPENZA_READER_APP_THEME") switch
+        {
+            "light" => ThemeVariant.Light,
+            "dark" => ThemeVariant.Dark,
+            _ => ThemeVariant.Default
+        };
     }
 }

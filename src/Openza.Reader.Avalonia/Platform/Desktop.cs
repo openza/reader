@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using Openza.Reader.Settings;
 
 namespace Openza.Reader.Avalonia.Platform;
@@ -12,7 +13,35 @@ internal static class Desktop
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
             Environment.SpecialFolderOption.Create), "Openza", "Reader");
 
-    public static ISettingValues SettingValues()
+    // One copy for every window of this process, so a second window does not write over the first.
+    private static ISettingValues? _values;
+
+    public static ISettingValues SettingValues() => _values ??= CreateSettingValues();
+
+    /// <summary>Gives the keyboard back to the app's window after the web view has had it.</summary>
+    public static void FocusWindow(IntPtr window)
+    {
+        if (OperatingSystem.IsWindows() && window != IntPtr.Zero) SetFocus(window);
+    }
+
+    public static void ColourTitleBar(IntPtr window, bool dark, global::Avalonia.Media.Color? caption)
+    {
+        if (!OperatingSystem.IsWindows() || window == IntPtr.Zero) return;
+        const int UseImmersiveDarkMode = 20, CaptionColour = 35, SystemDefault = -1;
+        var on = dark ? 1 : 0;
+        _ = DwmSetWindowAttribute(window, UseImmersiveDarkMode, ref on, sizeof(int));
+        // Windows 11 only; Windows 10 answers with an error and keeps its own colour.
+        var colour = caption is { } c ? c.R | c.G << 8 | c.B << 16 : SystemDefault;
+        _ = DwmSetWindowAttribute(window, CaptionColour, ref colour, sizeof(int));
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetFocus(IntPtr window);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    private static ISettingValues CreateSettingValues()
     {
 #if WINDOWS
         // The installed package keeps the same settings the first Store version wrote.

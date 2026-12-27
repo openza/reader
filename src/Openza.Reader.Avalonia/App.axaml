@@ -13,6 +13,11 @@
                     <SolidColorBrush x:Key="OpenzaBorderBrush" Color="#DDE5EE" />
                     <SolidColorBrush x:Key="OpenzaSeparatorBrush" Color="#E5EAF0" />
                     <SolidColorBrush x:Key="OpenzaTextBrush" Color="#111827" />
+                    <SolidColorBrush x:Key="OpenzaSidebarTextBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaSidebarLabelBrush" Color="#B6C2D2" />
+                    <SolidColorBrush x:Key="OpenzaSidebarSelectedBrush" Color="#3A495F" />
+                    <SolidColorBrush x:Key="OpenzaSidebarSelectedTextBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaSidebarFocusBrush" Color="#A9CFFA" />
                     <SolidColorBrush x:Key="OpenzaMenuBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="OpenzaMenuBorderBrush" Color="#E2E8F0" />
                     <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#475569" />
@@ -27,6 +32,11 @@
                     <SolidColorBrush x:Key="OpenzaBorderBrush" Color="#334155" />
                     <SolidColorBrush x:Key="OpenzaSeparatorBrush" Color="#253044" />
                     <SolidColorBrush x:Key="OpenzaTextBrush" Color="#E5E7EB" />
+                    <SolidColorBrush x:Key="OpenzaSidebarTextBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaSidebarLabelBrush" Color="#B6C2D2" />
+                    <SolidColorBrush x:Key="OpenzaSidebarSelectedBrush" Color="#3A495F" />
+                    <SolidColorBrush x:Key="OpenzaSidebarSelectedTextBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaSidebarFocusBrush" Color="#A9CFFA" />
                     <SolidColorBrush x:Key="OpenzaMenuBrush" Color="#1F2A3C" />
                     <SolidColorBrush x:Key="OpenzaMenuBorderBrush" Color="#33425A" />
                     <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#94A3B8" />
@@ -40,7 +50,7 @@
             <!-- Rows fill the width with no mark beside the chosen one. -->
             <ControlTheme x:Key="OpenzaSideRow" TargetType="ListBoxItem">
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Foreground" Value="#FFFFFF" />
+                <Setter Property="Foreground" Value="{DynamicResource OpenzaSidebarTextBrush}" />
                 <Setter Property="Padding" Value="10,6" />
                 <Setter Property="CornerRadius" Value="6" />
                 <Setter Property="Template">
@@ -51,13 +61,14 @@
                     </ControlTemplate>
                 </Setter>
                 <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
-                    <Setter Property="Background" Value="#3A495F" />
+                    <Setter Property="Background" Value="{DynamicResource OpenzaSidebarSelectedBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource OpenzaSidebarSelectedTextBrush}" />
                 </Style>
                 <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
                     <Setter Property="Background" Value="{DynamicResource OpenzaSidebarHoverBrush}" />
                 </Style>
                 <Style Selector="^:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-                    <Setter Property="BorderBrush" Value="#A9CFFA" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource OpenzaSidebarFocusBrush}" />
                     <Setter Property="BorderThickness" Value="2" />
                 </Style>
             </ControlTheme>
@@ -90,7 +101,7 @@
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSidebarTextBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="MinHeight" Value="32" />
@@ -98,10 +109,10 @@
         </Style>
         <Style Selector="Button.side:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource OpenzaSidebarHoverBrush}" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSidebarTextBrush}" />
         </Style>
         <Style Selector="TextBlock.side-label">
-            <Setter Property="Foreground" Value="#B6C2D2" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSidebarLabelBrush}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Margin" Value="10,16,10,4" />
         </Style>

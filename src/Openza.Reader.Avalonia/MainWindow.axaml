@@ -12,7 +12,7 @@
         <Border x:Name="Sidebar" Width="240" Background="{DynamicResource OpenzaSidebarBrush}" Padding="10,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="2">
-                    <TextBlock Text="Openza Reader" Foreground="#FFFFFF" FontSize="15" FontWeight="SemiBold" Margin="10,4,0,12" />
+                    <TextBlock Text="Openza Reader" Foreground="{DynamicResource OpenzaSidebarTextBrush}" FontSize="15" FontWeight="SemiBold" Margin="10,4,0,12" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Spacing="2">
                     <Border Height="1" Background="{DynamicResource OpenzaSidebarLineBrush}" Margin="8,8" />
@@ -101,10 +101,9 @@
 
             <Panel Grid.Row="3">
                 <Grid x:Name="DocumentHost" IsVisible="False" ColumnDefinitions="*,Auto,*">
-                    <TextBox x:Name="RawText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" Padding="24,12"
+                    <TextBox x:Name="RawText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Padding="24,12"
                              FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" FontSize="14"
-                             BorderThickness="0" CornerRadius="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                             BorderThickness="0" CornerRadius="0" />
                     <GridSplitter x:Name="Splitter" Grid.Column="1" Width="1" Background="{DynamicResource OpenzaSeparatorBrush}" ResizeDirection="Columns" />
                     <NativeWebView x:Name="Web" Grid.Column="2" />
                 </Grid>

@@ -14,12 +14,14 @@ public sealed class ReaderSettingsStoreTests
     }
 
     [Fact]
-    public void Sidebar_starts_hidden_and_stays_as_left()
+    public void Sidebar_is_undecided_until_used_then_stays_as_left()
     {
         var saved = new Memory();
-        Assert.False(new ReaderSettingsStore(saved).LoadSidebarOpen());
+        Assert.Null(new ReaderSettingsStore(saved).LoadSidebarOpen());
         new ReaderSettingsStore(saved).SaveSidebarOpen(true);
         Assert.True(new ReaderSettingsStore(saved).LoadSidebarOpen());
+        new ReaderSettingsStore(saved).SaveSidebarOpen(false);
+        Assert.False(new ReaderSettingsStore(saved).LoadSidebarOpen());
     }
 
     [Fact]

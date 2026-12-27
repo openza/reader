@@ -40,7 +40,7 @@ public sealed partial class MainWindow : Window
     private double _zoom = 1.0;
     private bool _compensateGtkScaling;
     private bool _focus;
-    private bool _sidebarOpen;
+    private bool? _sidebarChoice;
     private bool _sidebarForced;
     private string? _stats;
     private WindowState _stateBeforeFocus = WindowState.Maximized;
@@ -53,7 +53,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _preferences = _store.Load();
         _view = _preferences.ViewMode;
-        _sidebarOpen = _store.LoadSidebarOpen();
+        _sidebarChoice = _store.LoadSidebarOpen();
         BuildCommandBar();
         ApplyReadingColours();
 
@@ -62,7 +62,12 @@ public sealed partial class MainWindow : Window
         Web.EnvironmentRequested += OnWebEnvironment;
         Web.NavigationStarted += OnNavigating;
         Web.NavigationCompleted += OnNavigated;
-        Web.NewWindowRequested += (_, e) => { e.Handled = true; OpenOutside(e.Request); };
+        // A file dropped on the page asks for a new window on Windows.
+        Web.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            if (!TryQueueLocalFile(e.Request)) OpenOutside(e.Request);
+        };
         Web.WebMessageReceived += async (_, e) => await OnPageKeyAsync(e.Body);
 
         Empty.OpenRequested += async (_, _) => await PickFileAsync();
@@ -100,11 +105,12 @@ public sealed partial class MainWindow : Window
             e.DragEffects = DragDropEffects.Copy;
             e.Handled = true;
         }, RoutingStrategies.Bubble, handledEventsToo: true);
-        AddHandler(DragDrop.DropEvent, async (_, e) =>
+        AddHandler(DragDrop.DropEvent, (_, e) =>
         {
-            if (DroppedMarkdown(e) is not { } path) return;
+            var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).Where(IsMarkdown).ToList();
+            if (paths is not { Count: > 0 }) return;
             e.Handled = true;
-            await OpenFileAsync(path);
+            foreach (var path in paths) QueueOpen(path!);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         SizeChanged += (_, e) =>
         {
@@ -113,11 +119,16 @@ public sealed partial class MainWindow : Window
             UpdateSidebar();
         };
         ScalingChanged += async (_, _) => await ApplyZoomAsync();
-        ActualThemeVariantChanged += async (_, _) => await ReloadAsync();
+        ActualThemeVariantChanged += async (_, _) =>
+        {
+            ApplyTitleBar();
+            await ReloadAsync();
+        };
         _reloadTimer.Tick += async (_, _) => { _reloadTimer.Stop(); await OnFileChangedAsync(); };
         Closed += (_, _) => _watcher?.Dispose();
         Opened += async (_, _) =>
         {
+            ApplyTitleBar();
             if (!Desktop.HasWebView2())
                 ShowMessage("Install or repair Microsoft Edge WebView2 Runtime to show the preview.", offerWebView: true);
             if (files.FirstOrDefault(IsMarkdown) is { } first) await OpenFileAsync(Path.GetFullPath(first));
@@ -130,6 +141,31 @@ public sealed partial class MainWindow : Window
     private sealed record ContentsEntry(string Id, string Title, int Level)
     {
         public Thickness Indent => new(Math.Max(0, Level - 1) * 14, 0, 0, 0);
+    }
+
+    private readonly List<string> _dropped = [];
+
+    // Files dropped together arrive one by one from the web view, so they are gathered for a moment:
+    // the first opens here and each other one in its own window, as when opened from Explorer.
+    private void QueueOpen(string path)
+    {
+        _dropped.Add(path);
+        if (_dropped.Count > 1) return;
+        DispatcherTimer.RunOnce(async () =>
+        {
+            var paths = _dropped.Distinct().ToList();
+            _dropped.Clear();
+            await OpenFileAsync(paths[0]);
+            foreach (var other in paths.Skip(1)) new MainWindow([other]).Show();
+        }, TimeSpan.FromMilliseconds(250));
+    }
+
+    // Links written in a document to other files are blocked before this; never follow one to a network share.
+    private bool TryQueueLocalFile(Uri? uri)
+    {
+        if (uri is not { IsFile: true, IsUnc: false } || !IsMarkdown(uri.LocalPath) || !File.Exists(uri.LocalPath)) return false;
+        QueueOpen(uri.LocalPath);
+        return true;
     }
 
     private static string? DroppedMarkdown(DragEventArgs e) =>
@@ -255,13 +291,17 @@ public sealed partial class MainWindow : Window
     private void UpdateSidebar()
     {
         // A narrow window gives the room to the text unless the sidebar is asked for.
-        Sidebar.IsVisible = !_focus && _sidebarOpen && (_sidebarForced || Bounds.Width == 0 || Bounds.Width >= SidebarBreakpoint);
+        // Until the sidebar button is first used, it opens by itself for a file with headings,
+        // as the first Store version did. After that it stays as it was left.
+        var wanted = _sidebarChoice ?? (DocumentHost.IsVisible && _view != ReaderViewMode.Raw && Contents.ItemCount > 0);
+        Sidebar.IsVisible = !_focus && wanted && (_sidebarForced || Bounds.Width == 0 || Bounds.Width >= SidebarBreakpoint);
     }
 
     private void ToggleSidebar()
     {
-        _sidebarOpen = _sidebarForced = !Sidebar.IsVisible;
-        _store.SaveSidebarOpen(_sidebarOpen);
+        _sidebarForced = !Sidebar.IsVisible;
+        _sidebarChoice = _sidebarForced;
+        _store.SaveSidebarOpen(_sidebarForced);
         SetFocusMode(false);
         UpdateSidebar();
     }
@@ -355,13 +395,7 @@ public sealed partial class MainWindow : Window
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             return;
         e.Cancel = true;
-        // On Windows the web view takes a file dropped on the page itself and tries to go to it.
-        // Links written in a document to other files are blocked before this; never follow one to a network share.
-        if (uri.IsFile && !uri.IsUnc && IsMarkdown(uri.LocalPath) && File.Exists(uri.LocalPath))
-        {
-            Dispatcher.UIThread.Post(async () => await OpenFileAsync(uri.LocalPath));
-            return;
-        }
+        if (TryQueueLocalFile(uri)) return;
 
         OpenOutside(uri);
     }
@@ -444,10 +478,16 @@ public sealed partial class MainWindow : Window
     private void ShowFind()
     {
         if (!DocumentHost.IsVisible) return;
-        if (_view == ReaderViewMode.Raw) { FindBar.IsVisible = true; FindCount.Text = ""; }
-        else FindBar.IsVisible = true;
-        FindBox.Focus();
-        FindBox.SelectAll();
+        if (_view == ReaderViewMode.Raw) FindCount.Text = "";
+        FindBar.IsVisible = true;
+        // On Windows the web view holds the keyboard until the window takes it back, and the box
+        // cannot take the cursor until the bar has been laid out.
+        Desktop.FocusWindow(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
+        Dispatcher.UIThread.Post(() =>
+        {
+            FindBox.Focus();
+            FindBox.SelectAll();
+        }, DispatcherPriority.Input);
     }
 
     private async Task FindAsync(int step)

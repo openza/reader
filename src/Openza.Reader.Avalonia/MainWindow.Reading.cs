@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform;
+using Openza.Reader.Avalonia.Platform;
 using Avalonia.Styling;
 using FluentIcons.Avalonia;
 using FluentIcons.Common;
@@ -74,8 +74,7 @@ public sealed partial class MainWindow
     // a dark or cream page. High contrast keeps the system's colours.
     private void ApplyReadingColours()
     {
-        var highContrast = global::Avalonia.Application.Current?.PlatformSettings?.GetColorValues().ContrastPreference == ColorContrastPreference.High;
-        var theme = highContrast ? ReaderColorTheme.System : _preferences.Theme;
+        var theme = HighContrast.Current() is null ? _preferences.Theme : ReaderColorTheme.System;
 
         foreach (var (key, colour) in new[]
                  {
@@ -94,6 +93,20 @@ public sealed partial class MainWindow
             ReaderColorTheme.Light or ReaderColorTheme.Sepia => ThemeVariant.Light,
             _ => ThemeVariant.Default
         };
+        ApplyTitleBar();
+    }
+
+    // The Windows title bar takes the same colour as the bar under it.
+    private void ApplyTitleBar()
+    {
+        if (TryGetPlatformHandle()?.Handle is not { } handle) return;
+        var highContrast = HighContrast.Current() is not null;
+        var dark = !highContrast && ActualThemeVariant == ThemeVariant.Dark;
+        Color? caption = !highContrast && (dark || _preferences.Theme == ReaderColorTheme.Sepia)
+            && this.TryFindResource("OpenzaSurfaceBrush", ActualThemeVariant, out var brush) && brush is ISolidColorBrush solid
+                ? solid.Color
+                : null;
+        Desktop.ColourTitleBar(handle, dark, caption);
     }
 
     private static Border Line()

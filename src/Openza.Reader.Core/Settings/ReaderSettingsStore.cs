@@ -55,8 +55,8 @@ public sealed class ReaderSettingsStore(ISettingValues values)
         values.Set(StatsKey, preferences.ShowDocumentStats);
     }
 
-    // Kept as the reader last left it; hidden the first time, so the page has the window.
-    public bool LoadSidebarOpen() => values.Get(SidebarKey) as bool? ?? false;
+    // Null until the reader has shown or hidden it once; after that it stays as they left it.
+    public bool? LoadSidebarOpen() => values.Get(SidebarKey) as bool?;
 
     public void SaveSidebarOpen(bool open) => values.Set(SidebarKey, open);
 
