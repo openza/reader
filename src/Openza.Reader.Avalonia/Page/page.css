@@ -8,3 +8,7 @@ h1, h2 { border-bottom: 0; padding-bottom: 0; }
   white-space: pre; text-align: left; color: var(--reader-fg); background: var(--reader-bg);
   border: 1px solid var(--reader-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
 .openza-menu:hover { background: var(--reader-code-bg); }
+/* The dark page takes the same blue-grey as the rest of the window. */
+@media not (forced-colors: active) {
+  :root[data-reader-theme="dark"] { --reader-bg: #182030; --reader-fg: #e5e7eb; --reader-code-bg: #222c3f; --reader-border: #334155; }
+}
