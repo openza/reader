@@ -14,8 +14,9 @@ internal static class Program
     {
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect();
-        // For measuring memory on Windows: drawing without the graphics card.
-        if (Environment.GetEnvironmentVariable("OPENZA_READER_RENDER") == "software")
+        // The page is drawn by the web view; what is left is a bar and a sidebar, so the app draws them
+        // without the graphics card and saves about 140 MB a window. OPENZA_READER_RENDER=gpu switches back.
+        if (Environment.GetEnvironmentVariable("OPENZA_READER_RENDER") != "gpu")
             builder = builder.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] });
         return builder
             .WithInterFont()

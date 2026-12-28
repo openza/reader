@@ -12,6 +12,7 @@
     <Product>Openza Reader</Product>
     <Version>1.2.0</Version>
     <ApplicationIcon>reader.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- A reader does little work: one collector thread less per window. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
