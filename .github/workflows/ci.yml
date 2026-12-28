@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - claude/linux-packages
   pull_request:
     branches:
       - main
@@ -151,12 +150,3 @@ jobs:
           path: |
             ${{ steps.snapcraft.outputs.snap }}
             artifacts/smoke/
-
-      # TEMPORARY, removed before review: the screenshot as annotations, so it can be read through the API.
-      - name: Report the screenshot
-        if: always()
-        run: |
-          sudo apt-get install --yes imagemagick >/dev/null
-          convert artifacts/smoke/reader-snap.png -resize 840x -quality 45 /tmp/s.jpg
-          base64 -w0 /tmp/s.jpg | fold -w 4000 | head -n 9 | awk '{ printf "::notice title=shot%02d::%s\n", NR, $0 }'
-          { grep -v '^$' artifacts/smoke/snap.log | tail -n 15; sudo dmesg | grep -i 'apparmor="DENIED".*openza' | sed 's/.*apparmor=/apparmor=/' | sort -u | head -n 12; } | head -c 3800 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 } END { print "" }' | sed 's/^/::notice title=log::/'
