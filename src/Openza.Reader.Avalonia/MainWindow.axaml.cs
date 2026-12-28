@@ -32,6 +32,8 @@ public sealed partial class MainWindow : Window
     private ReaderViewMode _view;
 
     private string? _file;
+    // The file whose text is on screen. _file runs ahead of it while another one is being read.
+    private string? _shownFile;
     private Uri? _pageUri;
     private int _pageVersion;
     private bool _pageReady;
@@ -201,7 +203,6 @@ public sealed partial class MainWindow : Window
 
         MessageBar.IsVisible = false;
         await CloseFindAsync();
-        var previous = _file;
         _file = path;
         _view = _preferences.ViewMode;
         ClosePage();
@@ -211,7 +212,7 @@ public sealed partial class MainWindow : Window
         if (shown == false)
         {
             // Keep what is on screen.
-            _file = previous;
+            _file = _shownFile;
             ShowDocument();
             return;
         }
@@ -239,6 +240,7 @@ public sealed partial class MainWindow : Window
             var uri = await _pages.WriteAsync(file, html);
             if (request != _renderRequest || file != _file) return null;
 
+            _shownFile = file;
             RawText.Text = markdown;
             Title = $"{Path.GetFileName(file)} - Openza Reader";
             _fillingLists = true;
@@ -649,7 +651,7 @@ public sealed partial class MainWindow : Window
         }
 
         // Looked at only after a pause: many editors save by replacing the file.
-        _file = null;
+        _file = _shownFile = null;
         _fillingLists = true;
         Contents.ItemsSource = null;
         _fillingLists = false;
