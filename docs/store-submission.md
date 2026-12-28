@@ -26,7 +26,9 @@ A flight gives a new version only to the people you list, as a real Store update
 1. In Partner Center, open the app, then **Package flights**, and create a flight with a new known user group holding the tester's Microsoft account email.
 2. Upload the package to the flight and submit. It goes through certification like any submission.
 3. On the tester's PC, signed in to the Store with that account, update Openza Reader. Check that settings and recent files are kept, double-click and drag files from File Explorer, and check scrolling and resizing.
-4. To release, open the main submission and copy the packages from the flight.
+4. To release, open the main submission, copy the packages from the flight and submit.
+5. **Always delete the flight** (**Modify**, then **Delete**; up to 30 minutes), before or together with the public release. While it exists, its testers never get the main submission, so later updates do not reach them.
+6. On the tester's PC, check that the Store offers the public version or a later one. After deleting a flight, testers are updated only by a version higher than theirs, so the public version must never be lower than the flight's.
 
 A tester cannot go back to the older version through the Store. A fix needs a higher version number.
 
