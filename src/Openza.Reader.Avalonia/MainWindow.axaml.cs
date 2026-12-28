@@ -9,6 +9,7 @@ using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Openza.Reader.Avalonia.Platform;
 using Openza.Reader.Avalonia.Views;
 using Openza.Reader.Models;
@@ -114,6 +115,9 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             foreach (var path in paths) QueueOpen(path!);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+        // On Linux the page is drawn by a part inside the web view that does not inherit "accepts drops",
+        // so a file dragged over the page is refused unless it is told here.
+        Web.LayoutUpdated += (_, _) => AllowDropOnPage();
         SizeChanged += (_, e) =>
         {
             // Shrinking past the narrow width hides the sidebar again, even if it was asked for while wide.
@@ -143,6 +147,13 @@ public sealed partial class MainWindow : Window
     private sealed record ContentsEntry(string Id, string Title, int Level)
     {
         public Thickness Indent => new(Math.Max(0, Level - 1) * 14, 0, 0, 0);
+    }
+
+    private void AllowDropOnPage()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        foreach (var part in Web.GetVisualDescendants().OfType<Interactive>())
+            if (!DragDrop.GetAllowDrop(part)) DragDrop.SetAllowDrop(part, true);
     }
 
     private readonly List<string> _dropped = [];

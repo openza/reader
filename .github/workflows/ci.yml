@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - claude/linux-packages
   pull_request:
     branches:
       - main
@@ -59,3 +60,46 @@ jobs:
 
       - name: Build Linux app
         run: dotnet build src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj -c Release --no-restore --verbosity normal
+
+  linux-packages:
+    name: Linux packages (.deb / .rpm)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes desktop-file-utils gnupg
+          nfpm_ver="2.49.0"
+          nfpm_sha="2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/v${nfpm_ver}/nfpm_${nfpm_ver}_Linux_x86_64.tar.gz" -o /tmp/nfpm.tar.gz
+          echo "${nfpm_sha}  /tmp/nfpm.tar.gz" | sha256sum --check -
+          sudo tar -xzf /tmp/nfpm.tar.gz -C /usr/local/bin nfpm
+
+      - name: Build packages
+        run: bash packaging/linux/build-linux-packages.sh
+
+      - name: Install and open a file on Ubuntu and Fedora
+        run: |
+          mkdir -p artifacts/smoke
+          for image in ubuntu:24.04 fedora:latest; do
+            docker run --rm -v "$PWD:/src:ro" -v "$PWD/artifacts/smoke:/out" "$image" \
+              bash /src/packaging/linux/smoke-test.sh /src/artifacts/linux /out
+          done
+
+      - name: Keep the packages and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reader-linux-packages
+          path: |
+            artifacts/linux/
+            artifacts/smoke/
