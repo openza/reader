@@ -11,4 +11,14 @@ h1, h2 { border-bottom: 0; padding-bottom: 0; }
 /* The dark page takes the same blue-grey as the rest of the window. */
 @media not (forced-colors: active) {
   :root[data-reader-theme="dark"] { --reader-bg: #182030; --reader-fg: #e5e7eb; --reader-code-bg: #222c3f; --reader-border: #334155; }
+  /* The shared style mixes the header from the system colours, which ignores the chosen theme. */
+  th { background: var(--reader-code-bg); }
+  /* Code colours light enough to read on the dark page. */
+  :root[data-reader-theme="dark"] :is(.token.comment, .token.prolog, .token.doctype, .token.cdata, .token.punctuation) { color: #94a3b8; }
+  :root[data-reader-theme="dark"] :is(.token.property, .token.tag, .token.boolean, .token.number, .token.constant, .token.symbol) { color: #fbbf24; }
+  :root[data-reader-theme="dark"] :is(.token.selector, .token.attr-name, .token.string, .token.char, .token.builtin) { color: #4ade80; }
+  :root[data-reader-theme="dark"] :is(.token.operator, .token.entity, .token.url) { color: #38bdf8; }
+  :root[data-reader-theme="dark"] :is(.token.atrule, .token.attr-value, .token.keyword) { color: #a78bfa; }
+  :root[data-reader-theme="dark"] :is(.token.function, .token.class-name) { color: #fb7185; }
+  :root[data-reader-theme="dark"] :is(.token.regex, .token.important, .token.variable) { color: #fb923c; }
 }
