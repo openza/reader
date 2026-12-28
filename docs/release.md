@@ -51,7 +51,7 @@ Microsoft Store remains the trusted public install and update channel.
 - Supported OS target: Windows 10 22H2 (`10.0.19045.0`) or later, and Windows 11.
 - Architecture: x64.
 - The package is built self-contained by `scripts/windows/package-msix.ps1`.
-- The reading page uses WebView2. Windows 11 normally includes the runtime; if it is missing or broken, the app shows an install/repair link.
+- The reading page uses WebView2. Windows 11 normally includes the runtime; if it is not installed, the app shows an install link.
 
 ## Out Of Scope
 

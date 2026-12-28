@@ -131,7 +131,7 @@ public sealed partial class MainWindow : Window
             ApplyTitleBar();
             if (!Desktop.HasWebView2())
                 ShowMessage("Install or repair Microsoft Edge WebView2 Runtime to show the preview.", offerWebView: true);
-            if (files.FirstOrDefault(IsMarkdown) is { } first) await OpenFileAsync(Path.GetFullPath(first));
+            if ((files.FirstOrDefault(f => IsMarkdown(f) && File.Exists(f)) ?? files.FirstOrDefault(IsMarkdown)) is { } first) await OpenFileAsync(Path.GetFullPath(first));
         };
 
         RefreshRecent();
@@ -171,7 +171,7 @@ public sealed partial class MainWindow : Window
     private static string? DroppedMarkdown(DragEventArgs e) =>
         e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).FirstOrDefault(IsMarkdown);
 
-    private static bool IsMarkdown(string? path) =>
+    internal static bool IsMarkdown(string? path) =>
         path is not null && Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown";
 
     private static string ReadPageFile(string name)
@@ -201,31 +201,46 @@ public sealed partial class MainWindow : Window
 
         MessageBar.IsVisible = false;
         await CloseFindAsync();
+        var previous = _file;
         _file = path;
         _view = _preferences.ViewMode;
         ClosePage();
-        if (!await RenderAsync(keepScroll: false)) return;
+        var shown = await RenderAsync(keepScroll: false);
+        // Another file was chosen while this one was being read.
+        if (_file != path) return;
+        if (shown == false)
+        {
+            // Keep what is on screen.
+            _file = previous;
+            ShowDocument();
+            return;
+        }
         Watch(path);
         _store.AddRecentFile(path);
         RefreshRecent();
     }
 
-    private async Task<bool> RenderAsync(bool keepScroll)
+    private int _renderRequest;
+
+    // Null when a newer request took over before this one finished.
+    private async Task<bool?> RenderAsync(bool keepScroll)
     {
-        if (_file is null) return false;
+        if (_file is not { } file) return false;
+        // Reading takes a moment; only the newest request may put its result on screen.
+        var request = ++_renderRequest;
         try
         {
             var scroll = keepScroll ? await ReadScrollAsync() : null;
-            var markdown = await File.ReadAllTextAsync(_file);
-            var result = _renderer.Render(markdown, _file, _preferences.AllowRemoteImages);
+            var markdown = await File.ReadAllTextAsync(file);
+            var result = _renderer.Render(markdown, file, _preferences.AllowRemoteImages);
             _stats = _preferences.ShowDocumentStats ? Describe(result.Stats) : null;
-            var html = _shell.Build(result, Path.GetFileName(_file), PageTheme(), _preferences.AllowRemoteImages, PageScript,
+            var html = _shell.Build(result, Path.GetFileName(file), PageTheme(), _preferences.AllowRemoteImages, PageScript,
                 PageStyle, _stats);
-            var uri = await _pages.WriteAsync(_file, html);
+            var uri = await _pages.WriteAsync(file, html);
+            if (request != _renderRequest || file != _file) return null;
 
             RawText.Text = markdown;
-            DocumentName.Text = Path.GetFileName(_file);
-            Title = $"{Path.GetFileName(_file)} - Openza Reader";
+            Title = $"{Path.GetFileName(file)} - Openza Reader";
             _fillingLists = true;
             Contents.ItemsSource = result.TocItems.Select(i => new ContentsEntry(i.Id, i.Title, i.Level)).ToList();
             _fillingLists = false;
@@ -240,6 +255,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            if (request != _renderRequest) return null;
             ShowMessage("The document could not be opened.");
             return false;
         }
@@ -263,6 +279,7 @@ public sealed partial class MainWindow : Window
     {
         var page = Page.IsVisible;
         var open = _file is not null && !page;
+        if (open) DocumentName.Text = Path.GetFileName(_file);
         DocumentHost.IsVisible = open;
         Empty.IsVisible = _file is null && !page;
         if (_file is null && !page)
@@ -330,6 +347,10 @@ public sealed partial class MainWindow : Window
 
     private void ShowSettings()
     {
+        // Another window may have changed something since this one read the settings.
+        var saved = _store.Load();
+        (_preferences.ViewMode, _preferences.Theme, _preferences.AllowRemoteImages, _preferences.ShowDocumentStats) =
+            (saved.ViewMode, saved.Theme, saved.AllowRemoteImages, saved.ShowDocumentStats);
         var view = new SettingsView(_preferences, _store.LoadRecentFiles().Count);
         view.Changed += async () =>
         {
@@ -447,9 +468,8 @@ public sealed partial class MainWindow : Window
 
     private async Task CopyAsync()
     {
-        var text = _view == ReaderViewMode.Raw || !string.IsNullOrEmpty(RawText.SelectedText) && RawText.IsVisible
-            ? RawText.SelectedText
-            : Text(await RunAsync("window.getSelection().toString()"));
+        // Only the page asks for this; the raw text copies by itself.
+        var text = Text(await RunAsync("window.getSelection().toString()"));
         if (!string.IsNullOrEmpty(text) && Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
     }
 

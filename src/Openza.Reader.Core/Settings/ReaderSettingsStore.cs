@@ -55,6 +55,9 @@ public sealed class ReaderSettingsStore(ISettingValues values)
         values.Set(StatsKey, preferences.ShowDocumentStats);
     }
 
+    // For a theme change alone, so it cannot write back older values of the other settings.
+    public void SaveTheme(ReaderColorTheme theme) => values.Set(ThemeKey, theme.ToString());
+
     // Null until the reader has shown or hidden it once; after that it stays as they left it.
     public bool? LoadSidebarOpen() => values.Get(SidebarKey) as bool?;
 

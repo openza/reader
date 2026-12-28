@@ -9,7 +9,7 @@
                     <TextBlock Text="Default view" />
                     <TextBlock Classes="secondary" FontSize="12" Text="The view used when a file opens." />
                 </StackPanel>
-                <ComboBox x:Name="ViewPicker" Grid.Column="1" HorizontalAlignment="Stretch" />
+                <ComboBox x:Name="ViewPicker" AutomationProperties.Name="Default view" Grid.Column="1" HorizontalAlignment="Stretch" />
             </Grid>
         </Border>
         <Border Classes="card">
@@ -18,7 +18,7 @@
                     <TextBlock Text="Reader theme" />
                     <TextBlock Classes="secondary" FontSize="12" Text="Colours of the page and the bar above it. High contrast in Windows still wins." />
                 </StackPanel>
-                <ComboBox x:Name="ThemePicker" Grid.Column="1" HorizontalAlignment="Stretch" />
+                <ComboBox x:Name="ThemePicker" AutomationProperties.Name="Reader theme" Grid.Column="1" HorizontalAlignment="Stretch" />
             </Grid>
         </Border>
         <Border Classes="card">
@@ -27,7 +27,7 @@
                     <TextBlock Text="Remote images" />
                     <TextBlock Classes="secondary" FontSize="12" Text="Block images from the web for privacy, or allow them." />
                 </StackPanel>
-                <ComboBox x:Name="ImagesPicker" Grid.Column="1" HorizontalAlignment="Stretch" />
+                <ComboBox x:Name="ImagesPicker" AutomationProperties.Name="Remote images" Grid.Column="1" HorizontalAlignment="Stretch" />
             </Grid>
         </Border>
         <Border Classes="card">
@@ -36,7 +36,7 @@
                     <TextBlock Text="Document stats" />
                     <TextBlock Classes="secondary" FontSize="12" Text="Word count, read time and headings above the text." />
                 </StackPanel>
-                <ToggleSwitch x:Name="StatsSwitch" Grid.Column="1" />
+                <ToggleSwitch x:Name="StatsSwitch" AutomationProperties.Name="Document stats" Grid.Column="1" />
             </Grid>
         </Border>
 

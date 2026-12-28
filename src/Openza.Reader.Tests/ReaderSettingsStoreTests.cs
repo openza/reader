@@ -25,6 +25,18 @@ public sealed class ReaderSettingsStoreTests
     }
 
     [Fact]
+    public void A_theme_change_leaves_the_other_settings_as_saved()
+    {
+        var saved = new Memory();
+        saved.Values["RemoteImages"] = "Block";
+
+        new ReaderSettingsStore(saved).SaveTheme(ReaderColorTheme.Dark);
+
+        Assert.Equal("Block", saved.Values["RemoteImages"]);
+        Assert.Equal(ReaderColorTheme.Dark, new ReaderSettingsStore(saved).Load().Theme);
+    }
+
+    [Fact]
     public void Reads_what_the_first_Store_version_saved()
     {
         var file = Path.GetTempFileName();

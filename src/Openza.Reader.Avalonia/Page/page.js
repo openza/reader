@@ -65,15 +65,20 @@
     const walker = document.createTreeWalker(root(), NodeFilter.SHOW_TEXT,
       { acceptNode: n => n.parentElement.closest('.openza-note') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const nodes = []; let text = '';
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) { nodes.push({ n, start: text.length }); text += n.data; }
-    const haystack = text.toLowerCase(), needle = query.toLowerCase();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data) { nodes.push({ n, start: text.length }); text += n.data; }
+    // Lower case letter by letter, keeping any that would change length, so positions still fit.
+    const lower = s => Array.from(s, c => { const l = c.toLowerCase(); return l.length === c.length ? l : c; }).join('');
+    const haystack = lower(text), needle = lower(query);
     const found = [];
     for (let i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + needle.length)) found.push(i);
     hits = found.map(() => []);
+    let last = nodes.length - 1;
     for (let k = found.length - 1; k >= 0; k--) {
       const from = found[k], to = from + needle.length;
-      for (let j = nodes.length - 1; j >= 0; j--) {
+      while (last >= 0 && nodes[last].start >= to) last--;
+      for (let j = last; j >= 0; j--) {
         const { n, start } = nodes[j];
+        if (start + n.length <= from) break;
         const a = Math.max(from - start, 0), b = Math.min(to - start, n.length);
         if (a >= b) continue;
         const piece = a > 0 ? n.splitText(a) : n;

@@ -106,7 +106,7 @@ Free
 ## Release Smoke Test
 
 - Build the package with the script.
-- Install it through a package flight.
+- Install it on a test PC without the Store version (sign it with `-CertificatePath` and a trusted test certificate), or through a package flight.
 - Open the app from Start.
 - Open `.md` and `.markdown` files from File Explorer.
 - Confirm file association.

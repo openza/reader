@@ -111,15 +111,20 @@ internal static class Desktop
         }
 #else
         await Task.CompletedTask;
-        return Open(path);
+        // Never hand the file itself to the shell: a Markdown file marked executable would be run.
+        var opener = new ProcessStartInfo("xdg-open");
+        opener.ArgumentList.Add(Path.GetFullPath(path));
+        return Start(opener);
 #endif
     }
 
-    public static bool Open(string target)
+    public static bool Open(string target) => Start(new ProcessStartInfo(target) { UseShellExecute = true });
+
+    private static bool Start(ProcessStartInfo start)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            Process.Start(start);
             return true;
         }
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)

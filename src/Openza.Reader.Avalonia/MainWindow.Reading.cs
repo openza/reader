@@ -45,7 +45,7 @@ public sealed partial class MainWindow
                 () => _preferences.Theme == theme, async () =>
                 {
                     _preferences.Theme = theme;
-                    _store.Save(_preferences);
+                    _store.SaveTheme(theme);
                     ApplyReadingColours();
                     await ReloadAsync();
                 }));
@@ -72,7 +72,7 @@ public sealed partial class MainWindow
 
     // The bar and menus around the page follow the reading theme, so they never stay white above
     // a dark or cream page. High contrast keeps the system's colours.
-    private void ApplyReadingColours()
+    internal void ApplyReadingColours()
     {
         var theme = HighContrast.Current() is null ? _preferences.Theme : ReaderColorTheme.System;
 
