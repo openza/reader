@@ -45,26 +45,20 @@ function Get-Manifest([string]$package, [string]$label) {
     [xml](Get-Content (Join-Path $folder 'AppxManifest.xml') -Raw)
 }
 
-# Runs Windows PowerShell as part of the installed package, so it reads and writes the app's own settings.
-function Invoke-InPackage([string]$script) {
+# Runs the settings probe as part of the installed package, so it reads and writes the app's own settings.
+function Invoke-SettingsProbe([string]$seed) {
     $done = Join-Path $work ([Guid]::NewGuid().ToString('N') + '.json')
-    $full = "`$ErrorActionPreference = 'Stop'`ntry {`n$script`n} catch { `$result = @{ error = `"`$_`" } }`n" +
-        "`$result | ConvertTo-Json -Compress | Set-Content -LiteralPath '$done.tmp' -Encoding utf8`nMove-Item '$done.tmp' '$done'"
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($full))
-    Invoke-CommandInDesktopPackage -PackageFamilyName $family -AppId 'App' -Command 'powershell.exe' -Args "-NoProfile -NonInteractive -EncodedCommand $encoded"
+    $arguments = "`"$done`""
+    if ($seed) { $arguments += " `"$seed`"" }
+    Invoke-CommandInDesktopPackage -PackageFamilyName $family -AppId 'App' -Command $probe -Args $arguments
     $deadline = (Get-Date).AddSeconds(60)
     while (-not (Test-Path $done)) {
-        if ((Get-Date) -gt $deadline) { throw 'The step inside the package did not finish.' }
+        if ((Get-Date) -gt $deadline) { throw 'The settings step inside the package did not finish.' }
         Start-Sleep -Seconds 1
     }
     $result = Get-Content $done -Raw | ConvertFrom-Json
     if ($result.PSObject.Properties['error']) { throw "Inside the package: $($result.error)" }
     $result
-}
-
-$settingsType = '$null = [Windows.Storage.ApplicationData, Windows.Storage, ContentType = WindowsRuntime]; $values = [Windows.Storage.ApplicationData]::Current.LocalSettings.Values'
-function Get-Settings {
-    Invoke-InPackage "$settingsType`n`$result = @{}; foreach (`$key in `$values.Keys) { `$result[`$key] = `$values[`$key] }"
 }
 
 function Save-Screenshot([string]$name) {
@@ -96,6 +90,11 @@ function Start-Reader([string]$label) {
 
 $makeappx = Find-SdkTool 'makeappx.exe'
 $signtool = Find-SdkTool 'signtool.exe'
+
+$probeOut = Join-Path $work 'settings-probe'
+& dotnet publish (Join-Path $CandidateRoot 'scripts/windows/settings-probe/SettingsProbe.csproj') -c Release -r win-x64 --self-contained true -o $probeOut
+if ($LASTEXITCODE -ne 0) { throw 'The settings probe did not build.' }
+$probe = Join-Path $probeOut 'SettingsProbe.exe'
 
 Write-Host '::group::Build the Store release'
 $baselineOut = Join-Path $work 'baseline-package'
@@ -146,19 +145,19 @@ $files = foreach ($name in 'garden-notes.md', 'reading-list.md') {
     Set-Content -LiteralPath $path -Value "# $name`n`nMade-up text for the update check."
     $path
 }
-$recent = ConvertTo-Json @($files) -Compress
-Invoke-InPackage @"
-$settingsType
-`$values['ReaderTheme'] = 'Dark'
-`$values['DefaultViewMode'] = 'SideBySide'
-`$values['RemoteImages'] = 'Block'
-`$values['ShowDocumentStats'] = `$false
-`$values['RecentFiles'] = '$($recent.Replace("'", "''"))'
-`$result = @{ ok = `$true }
-"@ | Out-Null
+$seed = Join-Path $work 'seed.json'
+@{
+    ReaderTheme = 'Dark'
+    DefaultViewMode = 'SideBySide'
+    RemoteImages = 'Block'
+    ShowDocumentStats = $false
+    RecentFiles = (ConvertTo-Json @($files) -Compress)
+} | ConvertTo-Json | Set-Content -LiteralPath $seed -Encoding utf8
+$seeded = Invoke-SettingsProbe $seed
+if (-not $seeded.PSObject.Properties['RecentFiles']) { throw 'The settings could not be written.' }
 
 Start-Reader 'store-release'
-$before = Get-Settings
+$before = Invoke-SettingsProbe
 
 Add-AppxPackage -Path (Sign-Copy $candidatePackage 'candidate') -ForceApplicationShutdown
 $installed = Get-AppxPackage -Name 'Openza.OpenzaReader'
@@ -167,7 +166,7 @@ if ($installed.PackageFamilyName -cne $family) { Fail 'The package family change
 
 # The screenshot should show the dark theme and both recent files.
 Start-Reader 'after-update'
-$after = Get-Settings
+$after = Invoke-SettingsProbe
 foreach ($property in $before.PSObject.Properties) {
     $now = $after.PSObject.Properties[$property.Name]
     if (-not $now) { Fail "Setting $($property.Name) disappeared after the update." }
