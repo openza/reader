@@ -207,16 +207,8 @@ public sealed partial class MainWindow : Window
         _view = _preferences.ViewMode;
         ClosePage();
         var shown = await RenderAsync(keepScroll: false);
-        // Another file was chosen while this one was being read.
-        if (_file != path) return;
-        if (shown == false)
-        {
-            // Keep what is on screen.
-            _file = _shownFile;
-            ShowDocument();
-            return;
-        }
-        Watch(path);
+        // False or null: it could not be read, or something newer took over and finishes the job.
+        if (shown != true || _file != path) return;
         _store.AddRecentFile(path);
         RefreshRecent();
     }
@@ -240,7 +232,14 @@ public sealed partial class MainWindow : Window
             var uri = await _pages.WriteAsync(file, html);
             if (request != _renderRequest || file != _file) return null;
 
-            _shownFile = file;
+            if (file != _shownFile)
+            {
+                // Watched and remembered only once it is really on screen.
+                _shownFile = file;
+                Watch(file);
+                _store.AddRecentFile(file);
+                RefreshRecent();
+            }
             RawText.Text = markdown;
             Title = $"{Path.GetFileName(file)} - Openza Reader";
             _fillingLists = true;
@@ -258,6 +257,9 @@ public sealed partial class MainWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             if (request != _renderRequest) return null;
+            // Keep what is on screen.
+            _file = _shownFile;
+            ShowDocument();
             ShowMessage("The document could not be opened.");
             return false;
         }
