@@ -50,13 +50,13 @@ A tester cannot go back to the older version through the Store. A fix needs a hi
 Short description:
 
 ```text
-A calm Markdown reader for Windows.
+A simple Markdown reader for Windows.
 ```
 
 Description:
 
 ```text
-Openza Reader is a Markdown reader for Windows with a clean, quiet reading page.
+Openza Reader is a Markdown reader for Windows with a clean, simple reading page.
 
 Open Markdown files from File Explorer, drag and drop documents into the app, reopen recent files, browse headings with a table of contents, search rendered text, change the text size, copy selected content, and choose an installed editor from Windows when you need to make changes.
 
@@ -114,9 +114,9 @@ Free
 ## Store Release Notes For 1.2.0
 
 ```text
-Openza Reader has a new, calmer look.
+Openza Reader has a new, simpler look.
 
-• A simpler top bar, with text size, theme and view together under "Aa"
+• A cleaner top bar, with text size, theme and view together under "Aa"
 • A sidebar with your document's contents and recent files
 • Dark and sepia themes now colour the whole window
 • Your settings and recent files stay as they were
