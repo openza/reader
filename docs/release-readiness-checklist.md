@@ -19,10 +19,10 @@ dotnet restore src/Openza.Reader.Tests/Openza.Reader.Tests.csproj
 dotnet test src/Openza.Reader.Tests/Openza.Reader.Tests.csproj -c Release --no-restore
 ```
 
-- Run app build:
+- Build the package (Windows):
 
 ```powershell
-dotnet build src/Openza.Reader/Openza.Reader.csproj -c Release --no-restore
+./scripts/windows/package-msix.ps1
 ```
 
 - Run public hygiene scan:
@@ -42,7 +42,7 @@ gitleaks detect --source . --verbose
 - Open the app from Start and from a Markdown file association.
 - Open `.md` and `.markdown` files by file picker, drag/drop, and File Explorer.
 - Verify wide tables scroll horizontally without clipping the document.
-- Verify Search button and `Ctrl+F` use native WebView2 find.
+- Verify Search button and `Ctrl+F` search the page and mark every match.
 - Verify Preview, Raw, and Side by side read-only modes.
 - Verify TOC behavior in Preview/Side by side and hidden/disabled behavior in Raw.
 - Verify recent files open and clear correctly.

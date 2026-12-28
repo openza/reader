@@ -2,22 +2,21 @@
 
 [![CI](https://github.com/openza/reader/actions/workflows/ci.yml/badge.svg)](https://github.com/openza/reader/actions/workflows/ci.yml)
 
-Openza Reader is a read-only Markdown reader with a shared portable rendering and security core. Windows uses native WinUI 3, WebView2, and MSIX packaging; the Linux prototype uses Avalonia and the system WebKitGTK runtime.
+Openza Reader is a read-only Markdown reader built with Avalonia, with a portable rendering and security core. It draws the reading page with WebView2 on Windows and the system WebKitGTK on Linux.
 
 > Status: Openza Reader is live on the Microsoft Store. Developers can also build and run it from source.
 
-| App | Platform | Presentation and renderer |
+| App | Platform | Status |
 | --- | --- | --- |
-| `Openza.Reader` | Windows production app | WinUI 3 and Microsoft WebView2 |
-| `Openza.Reader.Avalonia` | Linux prototype | Avalonia 12 and Avalonia.Controls.WebView with WebKitGTK |
+| `Openza.Reader.Avalonia` | Windows | The app from Store version 1.2.0 on, shipped as MSIX |
+| `Openza.Reader.Avalonia` | Linux | Builds and runs from source; not packaged yet |
+| `Openza.Reader` | Windows | The earlier WinUI 3 app (Store versions up to 1.1.x), kept until 1.2.0 is out |
 
 User guide: [openza.org/reader](https://openza.org/reader/)
 
 Install: [Microsoft Store](https://apps.microsoft.com/detail/9NNPMN0JSSW5?hl=en-us&gl=IN)
 
-Current Store release: `1.1.0`.
-
-Next planned Store update: `1.1.1`.
+Next Store update: `1.2.0` ([release notes](docs/release-notes/v1.2.0.md)).
 
 ## V1 Scope
 
@@ -30,61 +29,44 @@ Next planned Store update: `1.1.1`.
 - Switch between Preview, Raw, and Side by side read-only view modes
 - Choose reader theme, remote image policy, and default view mode in Settings
 - Open recent files from the empty state
-- Zoom, copy selected text, reload, and open the current file with an installed Markdown editor through Windows
+- Change text size, copy selected text, reload, and open the current file with an installed Markdown editor through Windows
 - Auto reload changed files with debounce
 - Ship as MSIX with Markdown file associations
 
 ## Requirements
 
-- Windows 10 22H2 or later
-- Visual Studio 2026 with WinUI application development workload
+- Windows 10 22H2 or later (x64), or Linux with WebKitGTK 4.1
 - .NET 10 SDK
-- Windows App SDK 2.0.x
-
-The development build is configured as Windows App SDK self-contained so `dotnet run` can launch without first registering a machine-wide Windows App Runtime. The app manifest and package minimum target Windows 10 22H2 (`10.0.19045.0`), and the app project produces self-contained `win-x64` build output for release validation.
-
-You can install the required WinUI development workload with Microsoft's winget configuration:
-
-```powershell
-winget configure -f https://aka.ms/winui-config
-```
-
-### Ubuntu prototype
-
-The Linux host shares Markdown parsing, sanitization, HTML generation, contents extraction, document statistics, and security behavior through `Openza.Reader.Core`. Install the .NET 10 SDK and WebKitGTK 4.1:
-
-```bash
-sudo apt update
-sudo apt install dotnet-sdk-10.0 libwebkit2gtk-4.1-0
-```
-
-Build, test, and run it with:
-
-```bash
-dotnet restore src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj
-dotnet restore src/Openza.Reader.Tests/Openza.Reader.Tests.csproj
-dotnet build src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj -c Debug --no-restore
-dotnet test src/Openza.Reader.Tests/Openza.Reader.Tests.csproj -c Release --no-restore
-dotnet run --project src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj -- README.md
-```
-
-The Linux prototype uses native WebKitGTK scrolling and rendering, fragment-based contents navigation, and the script-free managed highlighter for search. Linux packaging and KDE validation are not complete yet.
+- For the Windows package: the Windows 10/11 SDK (MakeAppx and MakePri)
 
 ## Development
 
-```powershell
-dotnet restore src/Openza.Reader.Tests/Openza.Reader.Tests.csproj
-dotnet test src/Openza.Reader.Tests/Openza.Reader.Tests.csproj -c Release --no-restore
-dotnet build src/Openza.Reader/Openza.Reader.csproj -c Release --no-restore
+```bash
+dotnet test src/Openza.Reader.Tests/Openza.Reader.Tests.csproj -c Release
+dotnet run --project src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj -- README.md
 ```
 
-For Store packaging, open the solution in Visual Studio and use **Publish > Create App Packages** with the Microsoft Store flow. See [docs/store-submission.md](docs/store-submission.md) for release and Store maintenance notes.
+On Ubuntu, install the SDK and web view first:
+
+```bash
+sudo apt install dotnet-sdk-10.0 libwebkit2gtk-4.1-0
+```
+
+Build the Store package on Windows:
+
+```powershell
+./scripts/windows/package-msix.ps1
+```
+
+On Windows the app draws its window without the graphics card, which uses much less memory. Set `OPENZA_READER_RENDER=gpu` to turn the graphics card on.
+
+See [docs/store-submission.md](docs/store-submission.md) for release and Store maintenance notes.
 
 GitHub Releases record source snapshots and release notes. Microsoft Store remains the trusted public install and update channel.
 
 ## Security Posture
 
-Markdown is rendered as untrusted content. Raw HTML is disabled, generated documents use a restrictive app-owned shell, app navigation is intercepted, and external links open through the platform shell instead of inside the embedded WebView. WebView2 host objects and web messages remain disabled on Windows. Remote images can be blocked from Settings.
+Markdown is rendered as untrusted content. Raw HTML is disabled, generated documents use a restrictive app-owned shell, app navigation is intercepted, and external links open through the platform shell instead of inside the embedded WebView. The page can only send the app a fixed set of short commands (keyboard shortcuts and Copy). Remote images can be blocked from Settings.
 
 See [SECURITY.md](SECURITY.md) and [docs/security.md](docs/security.md) for reporting and implementation details.
 

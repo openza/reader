@@ -10,14 +10,9 @@ Install:
 
 - Windows 10 22H2 or later, or Windows 11
 - .NET 10 SDK
-- Visual Studio 2026 Community or later with WinUI application development tools
-- Windows App SDK 2.0.x workload
-
-Microsoft's WinUI setup configuration can install the required Visual Studio workloads:
-
-```powershell
-winget configure -f https://aka.ms/winui-config
-```
+- .NET 10 SDK
+- Linux: `libwebkit2gtk-4.1-0`
+- Windows packaging only: Windows 10/11 SDK
 
 ## Build And Test
 
@@ -26,17 +21,17 @@ From the repository root:
 ```powershell
 dotnet restore src/Openza.Reader.Tests/Openza.Reader.Tests.csproj
 dotnet test src/Openza.Reader.Tests/Openza.Reader.Tests.csproj -c Release --no-restore
-dotnet build src/Openza.Reader/Openza.Reader.csproj -c Release --no-restore
+dotnet build src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj -c Release
 ```
 
-For packaged debugging and MSIX packaging, use Visual Studio and ensure Deploy is enabled for the package project in Configuration Manager.
+To build the Store package on Windows, run `./scripts/windows/package-msix.ps1`.
 
 ## Contribution Rules
 
 - Keep the app read-only for V1.
 - Treat Markdown input as untrusted.
 - Do not add runtime CDN dependencies.
-- Keep UI changes native-feeling and consistent with WinUI 3.
+- Keep UI changes native-feeling and consistent with the Openza Avalonia look.
 - Add or update tests for renderer, navigation, activation, and file watcher behavior when those areas change.
 - Keep pull requests focused and explain the user-visible behavior change.
 
