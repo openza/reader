@@ -6,7 +6,8 @@
   --reader-border: color-mix(in srgb, CanvasText 16%, Canvas 84%);
   --reader-accent: #2563eb;
   --reader-code-bg: color-mix(in srgb, CanvasText 7%, Canvas 93%);
-  --reader-content-width: 960px;
+  --reader-search-bg: #fff3a3;
+  --reader-search-fg: #1f2328;
 }
 
 :root[data-reader-theme="light"] {
@@ -57,9 +58,9 @@ body {
 }
 
 .markdown-body {
-  width: min(var(--reader-content-width), calc(100vw - 72px));
-  margin: 0 auto;
-  padding: 34px 0 68px;
+  width: auto;
+  margin: 0;
+  padding: 34px 24px 68px;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -150,9 +151,16 @@ input[type="checkbox"] {
   margin-right: 0.45em;
 }
 
+.openza-search-match {
+  color: var(--reader-search-fg);
+  background: var(--reader-search-bg);
+}
+
 @media (max-width: 720px) {
   .markdown-body {
-    width: min(100vw - 32px, 760px);
+    width: auto;
+    padding-right: 16px;
+    padding-left: 16px;
     padding-top: 24px;
   }
 
@@ -173,6 +181,8 @@ input[type="checkbox"] {
     --reader-border: CanvasText;
     --reader-accent: LinkText;
     --reader-code-bg: Canvas;
+    --reader-search-bg: Highlight;
+    --reader-search-fg: HighlightText;
   }
 
   a {

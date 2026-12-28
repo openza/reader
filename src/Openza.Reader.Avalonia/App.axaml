@@ -1,0 +1,152 @@
+<Application x:Class="Openza.Reader.Avalonia.App"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fluent="using:Avalonia.Themes.Fluent2"
+             RequestedThemeVariant="Default">
+    <!-- Theme, accent and colours as in Openza Tasks. -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="OpenzaPaneBrush" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="OpenzaSurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaBorderBrush" Color="#DDE5EE" />
+                    <SolidColorBrush x:Key="OpenzaSeparatorBrush" Color="#E5EAF0" />
+                    <SolidColorBrush x:Key="OpenzaTextBrush" Color="#111827" />
+                    <SolidColorBrush x:Key="OpenzaSidebarTextBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaSidebarLabelBrush" Color="#B6C2D2" />
+                    <SolidColorBrush x:Key="OpenzaSidebarSelectedBrush" Color="#3A495F" />
+                    <SolidColorBrush x:Key="OpenzaSidebarSelectedTextBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaSidebarFocusBrush" Color="#A9CFFA" />
+                    <SolidColorBrush x:Key="OpenzaMenuBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaMenuBorderBrush" Color="#E2E8F0" />
+                    <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#475569" />
+                    <SolidColorBrush x:Key="OpenzaHoverBrush" Color="#F0F3F6" />
+                    <SolidColorBrush x:Key="OpenzaSidebarBrush" Color="#1E293B" />
+                    <SolidColorBrush x:Key="OpenzaSidebarHoverBrush" Color="#293649" />
+                    <SolidColorBrush x:Key="OpenzaSidebarLineBrush" Color="#36445A" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="OpenzaPaneBrush" Color="#111827" />
+                    <SolidColorBrush x:Key="OpenzaSurfaceBrush" Color="#182030" />
+                    <SolidColorBrush x:Key="OpenzaBorderBrush" Color="#334155" />
+                    <SolidColorBrush x:Key="OpenzaSeparatorBrush" Color="#253044" />
+                    <SolidColorBrush x:Key="OpenzaTextBrush" Color="#E5E7EB" />
+                    <SolidColorBrush x:Key="OpenzaSidebarTextBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaSidebarLabelBrush" Color="#B6C2D2" />
+                    <SolidColorBrush x:Key="OpenzaSidebarSelectedBrush" Color="#3A495F" />
+                    <SolidColorBrush x:Key="OpenzaSidebarSelectedTextBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="OpenzaSidebarFocusBrush" Color="#A9CFFA" />
+                    <SolidColorBrush x:Key="OpenzaMenuBrush" Color="#1F2A3C" />
+                    <SolidColorBrush x:Key="OpenzaMenuBorderBrush" Color="#33425A" />
+                    <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#94A3B8" />
+                    <SolidColorBrush x:Key="OpenzaHoverBrush" Color="#172033" />
+                    <SolidColorBrush x:Key="OpenzaSidebarBrush" Color="#0B1019" />
+                    <SolidColorBrush x:Key="OpenzaSidebarHoverBrush" Color="#172033" />
+                    <SolidColorBrush x:Key="OpenzaSidebarLineBrush" Color="#1F2A3C" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Rows fill the width with no mark beside the chosen one. -->
+            <ControlTheme x:Key="OpenzaSideRow" TargetType="ListBoxItem">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource OpenzaSidebarTextBrush}" />
+                <Setter Property="Padding" Value="10,6" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}"
+                                          CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" Content="{TemplateBinding Content}" />
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="{DynamicResource OpenzaSidebarSelectedBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource OpenzaSidebarSelectedTextBrush}" />
+                </Style>
+                <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="Background" Value="{DynamicResource OpenzaSidebarHoverBrush}" />
+                </Style>
+                <Style Selector="^:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="BorderBrush" Value="{DynamicResource OpenzaSidebarFocusBrush}" />
+                    <Setter Property="BorderThickness" Value="2" />
+                </Style>
+            </ControlTheme>
+        </ResourceDictionary>
+    </Application.Resources>
+    <Application.Styles>
+        <fluent:Fluent2Theme DensityStyle="Normal">
+            <fluent:Fluent2Theme.Palettes>
+                <fluent:ColorPaletteResources x:Key="Light" Accent="#1E293B" />
+                <fluent:ColorPaletteResources x:Key="Dark" Accent="#CBD5E1" />
+            </fluent:Fluent2Theme.Palettes>
+        </fluent:Fluent2Theme>
+
+        <!-- The bundled Inter, as in Tasks; a copy installed on the computer can come out thin. -->
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="avares://Avalonia.Fonts.Inter/Assets#Inter" />
+        </Style>
+
+        <!-- Menus take the app's own colours, as in Tasks. -->
+        <Style Selector="MenuFlyoutPresenter, ContextMenu, FlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource OpenzaMenuBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OpenzaMenuBorderBrush}" />
+        </Style>
+        <Style Selector="MenuFlyoutPresenter Separator">
+            <Setter Property="Background" Value="{DynamicResource OpenzaMenuBorderBrush}" />
+        </Style>
+
+        <Style Selector="Button.side">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSidebarTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="10,4" />
+        </Style>
+        <Style Selector="Button.side:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource OpenzaSidebarHoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSidebarTextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.side-label">
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSidebarLabelBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="10,16,10,4" />
+        </Style>
+
+        <Style Selector="Button.quiet, ToggleButton.quiet">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="MinWidth" Value="32" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource OpenzaHoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaTextBrush}" />
+        </Style>
+        <Style Selector="Button.choice">
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaTextBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.secondary">
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource OpenzaSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OpenzaBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="16,12" />
+        </Style>
+    </Application.Styles>
+</Application>

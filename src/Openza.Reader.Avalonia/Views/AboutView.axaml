@@ -1,0 +1,17 @@
+<UserControl x:Class="Openza.Reader.Avalonia.Views.AboutView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,8,0,8">
+            <Image Width="48" Height="48" Source="avares://Openza.Reader/Assets/reader.png" />
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Openza Reader" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock x:Name="VersionText" Classes="secondary" />
+            </StackPanel>
+        </StackPanel>
+        <TextBlock Classes="secondary" Text="A focused, read-only Markdown reader." />
+        <StackPanel x:Name="Links" Spacing="6" Margin="0,8,0,8" />
+        <TextBlock Classes="secondary" FontSize="12"
+                   Text="Openza Reader is licensed under the MIT License. Markdown files are treated as untrusted input; raw HTML remains disabled." />
+    </StackPanel>
+</UserControl>

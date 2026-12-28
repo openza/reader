@@ -1,0 +1,24 @@
+/* The reading page: a comfortable line and quiet headings. */
+html { font-size: 17px; line-height: 1.72; }
+.markdown-body { max-width: 46rem; margin: 0 auto; padding-top: 28px; }
+h1, h2 { border-bottom: 0; padding-bottom: 0; }
+.openza-note { font-size: 12.5px; color: var(--reader-muted); margin: 0 0 8px; }
+.openza-note + * { margin-top: 0; }
+.openza-menu { position: fixed; z-index: 10; min-width: 160px; padding: 8px 14px; font: inherit; font-size: 13px;
+  white-space: pre; text-align: left; color: var(--reader-fg); background: var(--reader-bg);
+  border: 1px solid var(--reader-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.openza-menu:hover { background: var(--reader-code-bg); }
+/* The dark page takes the same blue-grey as the rest of the window. */
+@media not (forced-colors: active) {
+  :root[data-reader-theme="dark"] { --reader-bg: #182030; --reader-fg: #e5e7eb; --reader-code-bg: #222c3f; --reader-border: #334155; }
+  /* The shared style mixes the header from the system colours, which ignores the chosen theme. */
+  th { background: var(--reader-code-bg); }
+  /* Code colours light enough to read on the dark page. */
+  :root[data-reader-theme="dark"] :is(.token.comment, .token.prolog, .token.doctype, .token.cdata, .token.punctuation) { color: #94a3b8; }
+  :root[data-reader-theme="dark"] :is(.token.property, .token.tag, .token.boolean, .token.number, .token.constant, .token.symbol) { color: #fbbf24; }
+  :root[data-reader-theme="dark"] :is(.token.selector, .token.attr-name, .token.string, .token.char, .token.builtin) { color: #4ade80; }
+  :root[data-reader-theme="dark"] :is(.token.operator, .token.entity, .token.url) { color: #38bdf8; }
+  :root[data-reader-theme="dark"] :is(.token.atrule, .token.attr-value, .token.keyword) { color: #a78bfa; }
+  :root[data-reader-theme="dark"] :is(.token.function, .token.class-name) { color: #fb7185; }
+  :root[data-reader-theme="dark"] :is(.token.regex, .token.important, .token.variable) { color: #fb923c; }
+}

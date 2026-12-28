@@ -1,19 +1,22 @@
 # Release Notes
 
-## Current Store Release
+## Next Release
 
-Openza Reader `1.1.0` is the current Microsoft Store release.
+Openza Reader `1.2.0` moves the app to Avalonia, with the same features as before and a new look.
 
-- Release tracking: https://github.com/openza/reader/issues/21
-- Release notes: [release-notes/v1.1.0.md](release-notes/v1.1.0.md)
+- Release notes: [release-notes/v1.2.0.md](release-notes/v1.2.0.md)
+- Released to everyone directly (no package flight).
+
+Steps, in order. Do 2 to 5 in one go, because the pushed code shows the security fix before users have it.
+
+1. Take new Store screenshots on Windows (1366x768 or larger, made-up documents).
+2. Push the branch and open the pull request. CI builds, tests, and runs the Windows Store update check.
+3. Check the update check's screenshots, then merge.
+4. Download the `unsigned-store-candidate-msix` artifact of the update check.
+5. In Partner Center, upload the package and screenshots, update the description and "What's new" (see [store-submission.md](store-submission.md)), and submit.
+6. When the Store shows 1.2.0, update an installed Reader from the Store and check settings, recent files, double-click and drag from File Explorer.
+7. Tag `v1.2.0` and publish the GitHub release with the release notes.
 - GitHub Releases are source snapshots and release notes. Microsoft Store remains the trusted install and update channel.
-
-## Planned Next Release
-
-Openza Reader `1.1.1` is the next planned Microsoft Store update.
-
-- Release tracking: https://github.com/openza/reader/milestone/5
-- Release notes draft: [release-notes/v1.1.1.md](release-notes/v1.1.1.md)
 
 ## V1 Release Bar
 
@@ -46,10 +49,9 @@ Microsoft Store remains the trusted public install and update channel.
 ## Runtime And Platform Notes
 
 - Supported OS target: Windows 10 22H2 (`10.0.19045.0`) or later, and Windows 11.
-- V1 architecture: x64.
-- The app project is configured for Windows App SDK self-contained deployment and .NET self-contained build output for `win-x64`.
-- The 2026-05-23 Release x64 build output used `includedFrameworks` for `Microsoft.NETCore.App` in `Openza.Reader.runtimeconfig.json` and was about 217 MiB before MSIX packaging.
-- Openza Reader uses WebView2. Windows 11 normally includes the runtime; if WebView2 is absent or broken, the app surfaces a WebView2 Runtime install/repair link.
+- Architecture: x64.
+- The package is built self-contained by `scripts/windows/package-msix.ps1`.
+- The reading page uses WebView2. Windows 11 normally includes the runtime; if it is not installed, the app shows an install link.
 
 ## Out Of Scope
 

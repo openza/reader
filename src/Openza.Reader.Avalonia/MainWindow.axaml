@@ -1,0 +1,114 @@
+<Window x:Class="Openza.Reader.Avalonia.MainWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ic="using:FluentIcons.Avalonia"
+        xmlns:views="using:Openza.Reader.Avalonia.Views"
+        Title="Openza Reader" Width="1180" Height="760" MinWidth="720" MinHeight="480"
+        Icon="avares://Openza.Reader/Assets/reader.png"
+        WindowState="Maximized"
+        Background="{DynamicResource OpenzaSurfaceBrush}"
+        Foreground="{DynamicResource OpenzaTextBrush}">
+    <Grid ColumnDefinitions="Auto,*">
+        <Border x:Name="Sidebar" Width="240" Background="{DynamicResource OpenzaSidebarBrush}" Padding="10,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Spacing="2">
+                    <Border Height="1" Background="{DynamicResource OpenzaSidebarLineBrush}" Margin="8,8" />
+                    <Button x:Name="SettingsButton" Classes="side">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ic:SymbolIcon Symbol="Settings" FontSize="16" />
+                            <TextBlock Text="Settings" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="AboutButton" Classes="side">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ic:SymbolIcon Symbol="Info" FontSize="16" />
+                            <TextBlock Text="About" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <!-- Contents takes the room; recent files keep their place under it. -->
+                <Grid RowDefinitions="Auto,*,Auto,Auto">
+                    <TextBlock x:Name="ContentsLabel" Classes="side-label" Text="Contents" />
+                    <ListBox x:Name="Contents" Grid.Row="1" Background="Transparent" ItemContainerTheme="{StaticResource OpenzaSideRow}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="{Binding Indent}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="RecentLabel" Grid.Row="2" Classes="side-label" Text="Recent files" />
+                    <ListBox x:Name="Recent" Grid.Row="3" MaxHeight="260" Background="Transparent" ItemContainerTheme="{StaticResource OpenzaSideRow}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="10" ToolTip.Tip="{Binding Path}">
+                                    <ic:SymbolIcon Symbol="Document" FontSize="16" />
+                                    <TextBlock Text="{Binding Name}" MaxWidth="168" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*">
+            <!-- The buttons are made from the command list in MainWindow.Commands.cs. -->
+            <Grid x:Name="Header" ColumnDefinitions="Auto,*,Auto" Margin="10,8,10,4">
+                <StackPanel x:Name="LeftCommands" Orientation="Horizontal" Spacing="2" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="8,0,8,0">
+                    <TextBlock x:Name="DocumentName" Classes="secondary" MaxWidth="420" FontSize="13" VerticalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="Stats" Classes="secondary" FontSize="12" VerticalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel x:Name="RightCommands" Grid.Column="2" Orientation="Horizontal" Spacing="2" />
+            </Grid>
+
+            <!-- A row of its own: on Windows nothing can be drawn over the web view. -->
+            <Border x:Name="FindBar" Grid.Row="1" IsVisible="False" Padding="12,4,12,8">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                    <TextBox x:Name="FindBox" Width="240" PlaceholderText="Find in document" />
+                    <TextBlock x:Name="FindCount" Classes="secondary" MinWidth="56" VerticalAlignment="Center" />
+                    <Button x:Name="FindPrevious" Classes="quiet" ToolTip.Tip="Previous (Shift+Enter)">
+                        <ic:SymbolIcon Symbol="ChevronUp" FontSize="16" />
+                    </Button>
+                    <Button x:Name="FindNext" Classes="quiet" ToolTip.Tip="Next (Enter)">
+                        <ic:SymbolIcon Symbol="ChevronDown" FontSize="16" />
+                    </Button>
+                    <Button x:Name="FindClose" Classes="quiet" ToolTip.Tip="Close (Esc)">
+                        <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Grid.Row="2">
+                <Border x:Name="MessageBar" IsVisible="False" Classes="card" Margin="16,4,16,8" Padding="14,6">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock x:Name="MessageText" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <Button x:Name="MessageAction" Grid.Column="1" Classes="quiet" IsVisible="False" Content="Get WebView2" />
+                        <Button x:Name="MessageClose" Grid.Column="2" Classes="quiet" ToolTip.Tip="Dismiss">
+                            <ic:SymbolIcon Symbol="Dismiss" FontSize="12" />
+                        </Button>
+                    </Grid>
+                </Border>
+                <Button x:Name="ExitFocusButton" Classes="quiet" IsVisible="False" HorizontalAlignment="Right" Margin="0,6,12,4" Content="Exit focus" />
+            </StackPanel>
+
+            <Panel Grid.Row="3">
+                <Grid x:Name="DocumentHost" IsVisible="False" ColumnDefinitions="*,Auto,*">
+                    <TextBox x:Name="RawText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Padding="24,12"
+                             FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" FontSize="14"
+                             BorderThickness="0" CornerRadius="0" />
+                    <GridSplitter x:Name="Splitter" Grid.Column="1" Width="1" Background="{DynamicResource OpenzaSeparatorBrush}" ResizeDirection="Columns" />
+                    <NativeWebView x:Name="Web" Grid.Column="2" />
+                </Grid>
+                <views:ReaderEmptyView x:Name="Empty" />
+                <ScrollViewer x:Name="Page" IsVisible="False">
+                    <ContentControl x:Name="PageContent" Margin="40,8,40,40" MaxWidth="860" HorizontalAlignment="Stretch" />
+                </ScrollViewer>
+            </Panel>
+        </Grid>
+    </Grid>
+</Window>

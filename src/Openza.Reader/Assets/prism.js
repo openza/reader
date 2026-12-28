@@ -6,29 +6,20 @@ window.Prism = (() => {
 
   const wrap = (value, token) => `<span class="token ${token}">${value}</span>`;
 
-  const rules = [
-    [/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g, 'string'],
-    [/\b(false|true|null|undefined|class|const|let|var|function|return|if|else|for|while|using|namespace|public|private|sealed|record|new|await|async|try|catch|switch|case|break|continue)\b/g, 'keyword'],
-    [/\b(\d+(?:\.\d+)?)\b/g, 'number'],
-    [/(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*)/g, 'comment']
-  ];
+  // One pass over the code, so a comment keeps the quotes and numbers inside it, and a string
+  // keeps its # or //.
+  const rules = new RegExp([
+    /(?<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/,
+    /(?<comment>\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*)/,
+    /(?<keyword>\b(?:false|true|null|undefined|class|const|let|var|function|return|if|else|for|while|using|namespace|public|private|sealed|record|new|await|async|try|catch|switch|case|break|continue)\b)/,
+    /(?<number>\b\d+(?:\.\d+)?\b)/
+  ].map((rule) => rule.source).join('|'), 'g');
 
-  const highlight = (code) => {
-    const placeholders = [];
-    let escaped = escapeHtml(code);
-    for (const [pattern, token] of rules) {
-      escaped = escaped.replace(pattern, (match) => {
-        const placeholder = `___PRISM_${placeholders.length}___`;
-        placeholders.push(wrap(match, token));
-        return placeholder;
-      });
-    }
-
-    placeholders.forEach((value, index) => {
-      escaped = escaped.replace(`___PRISM_${index}___`, value);
-    });
-    return escaped;
-  };
+  const highlight = (code) => escapeHtml(code).replace(rules, (...args) => {
+    const groups = args[args.length - 1];
+    const token = Object.keys(groups).find((name) => groups[name] !== undefined);
+    return wrap(args[0], token);
+  });
 
   const highlightAll = () => {
     document.querySelectorAll('pre code').forEach((element) => {

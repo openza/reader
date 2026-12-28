@@ -1,5 +1,6 @@
 using Openza.Reader.Models;
 using System.Net;
+using System.Security.Cryptography;
 
 namespace Openza.Reader.Services;
 
@@ -16,33 +17,40 @@ public sealed class HtmlShellBuilder
         _prismJs = ReadAsset("prism.js");
     }
 
-    public string Build(MarkdownRenderResult result, string documentName, string readerTheme, bool allowRemoteImages)
+    public string Build(MarkdownRenderResult result, string documentName, string readerTheme, bool allowRemoteImages,
+        string? appScript = null,
+        string? appStyle = null, string? pageNote = null)
     {
+        var note = pageNote is null ? "" : $"<p class=\"openza-note\">{WebUtility.HtmlEncode(pageNote)}</p>";
         var title = WebUtility.HtmlEncode(result.Title ?? documentName);
         var theme = WebUtility.HtmlEncode(readerTheme);
         var imgSrc = allowRemoteImages
             ? "file: http: https: data:"
             : "file: data:";
+        // Only the app's own script runs; nothing written into a document can.
+        var nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         return $$"""
             <!doctype html>
             <html lang="en" data-reader-theme="{{theme}}">
             <head>
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1">
-              <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{imgSrc}}; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; navigate-to 'none';">
+              <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{imgSrc}}; style-src 'unsafe-inline'; script-src 'nonce-{{nonce}}'; font-src data:; navigate-to 'none';">
               <title>{{title}}</title>
               <style>
               {{_readerCss}}
               {{_prismCss}}
+              {{appStyle}}
               </style>
             </head>
             <body>
-              <main class="markdown-body">
+              <main class="markdown-body">{{note}}
             {{result.HtmlBody}}
               </main>
-              <script>
+              <script nonce="{{nonce}}">
               {{_prismJs}}
               Prism.highlightAll();
+              {{appScript}}
               </script>
             </body>
             </html>
