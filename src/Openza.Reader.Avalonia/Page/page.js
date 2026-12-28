@@ -66,8 +66,8 @@
       { acceptNode: n => n.parentElement.closest('.openza-note') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const nodes = []; let text = '';
     for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data) { nodes.push({ n, start: text.length }); text += n.data; }
-    // Lower case letter by letter, keeping any that would change length, so positions still fit.
-    const lower = s => Array.from(s, c => { const l = c.toLowerCase(); return l.length === c.length ? l : c; }).join('');
+    // Lower case letter by letter, cut to the same length (İ becomes i), so positions still fit.
+    const lower = s => Array.from(s, c => c.toLowerCase().slice(0, c.length)).join('');
     const haystack = lower(text), needle = lower(query);
     const found = [];
     for (let i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + needle.length)) found.push(i);
