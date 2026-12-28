@@ -11,9 +11,6 @@
     <Grid ColumnDefinitions="Auto,*">
         <Border x:Name="Sidebar" Width="240" Background="{DynamicResource OpenzaSidebarBrush}" Padding="10,12">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Spacing="2">
-                    <TextBlock Text="Openza Reader" Foreground="{DynamicResource OpenzaSidebarTextBrush}" FontSize="15" FontWeight="SemiBold" Margin="10,4,0,12" />
-                </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Spacing="2">
                     <Border Height="1" Background="{DynamicResource OpenzaSidebarLineBrush}" Margin="8,8" />
                     <Button x:Name="SettingsButton" Classes="side">
