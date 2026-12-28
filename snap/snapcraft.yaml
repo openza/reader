@@ -1,0 +1,74 @@
+name: openza-reader
+title: Openza Reader
+version: '1.2.1'
+summary: Read Markdown files
+description: |
+  Openza Reader opens Markdown files and shows them as clean, readable pages,
+  with a table of contents, search and recent files. It does not change your files.
+license: MIT
+website: https://openza.org/reader/
+source-code: https://github.com/openza/reader
+issues: https://github.com/openza/reader/issues
+contact: https://github.com/openza/reader/issues
+icon: src/Openza.Reader/Assets/Square44x44Logo.targetsize-256_altform-unplated.png
+base: core24
+grade: stable
+confinement: strict
+
+platforms:
+  amd64:
+
+# WebKitGTK starts its helper programs from a fixed path, so the GNOME platform's copy is put there.
+layout:
+  /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1:
+    bind: $SNAP/gnome-platform/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1
+
+apps:
+  openza-reader:
+    command: opt/openza-reader/app/Openza.Reader
+    desktop: meta/gui/openza-reader.desktop
+    common-id: com.openza.Reader
+    extensions: [gnome]
+    plugs:
+      - home
+      - network
+      - removable-media
+
+parts:
+  runtime-dependencies:
+    plugin: nil
+    stage-packages:
+      - libfontconfig1
+      - libfreetype6
+      - libice6
+      - libicu74
+      - libsm6
+      - libx11-6
+
+  app:
+    after: [runtime-dependencies]
+    plugin: dotnet
+    source: .
+    dotnet-version: '10.0'
+    dotnet-project: src/Openza.Reader.Avalonia/Openza.Reader.Avalonia.csproj
+    dotnet-configuration: Release
+    dotnet-self-contained: true
+    dotnet-properties:
+      Version: '1.2.1'
+      DebugType: None
+      DebugSymbols: 'false'
+    build-environment:
+      - AVALONIA_TELEMETRY_OPTOUT: '1'
+    override-build: |
+      craftctl default
+      mv "$CRAFT_PART_INSTALL" "$CRAFT_PART_INSTALL.publish"
+      mkdir -p "$CRAFT_PART_INSTALL/opt/openza-reader"
+      mv "$CRAFT_PART_INSTALL.publish" "$CRAFT_PART_INSTALL/opt/openza-reader/app"
+
+  snap-metadata:
+    plugin: nil
+    source: .
+    override-build: |
+      install -D -m 0644 snap/gui/openza-reader.desktop "$CRAFT_PART_INSTALL/meta/gui/openza-reader.desktop"
+      install -D -m 0644 src/Openza.Reader/Assets/Square44x44Logo.targetsize-256_altform-unplated.png "$CRAFT_PART_INSTALL/meta/gui/openza-reader.png"
+      install -D -m 0644 packaging/linux/com.openza.Reader.metainfo.xml "$CRAFT_PART_INSTALL/usr/share/metainfo/com.openza.Reader.metainfo.xml"

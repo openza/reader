@@ -103,3 +103,51 @@ jobs:
           path: |
             artifacts/linux/
             artifacts/smoke/
+
+  linux-snap:
+    name: Linux Snap
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Build strict Snap
+        id: snapcraft
+        uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1
+
+      - name: Install the Snap and open a file
+        env:
+          SNAP_ARTIFACT: ${{ steps.snapcraft.outputs.snap }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb xauth x11-utils imagemagick
+          sudo snap install --dangerous "$SNAP_ARTIFACT"
+          mkdir -p artifacts/smoke
+          printf '# Openza Reader as a Snap\n\nSome **bold** text.\n\n- one\n- two\n\n## Second heading\n' > "$HOME/sample.md"
+          xvfb-run -a -s '-screen 0 1200x800x24' bash -c '
+            snap run openza-reader "$HOME/sample.md" > artifacts/smoke/snap.log 2>&1 &
+            app=$!
+            sleep 25
+            import -window root artifacts/smoke/reader-snap.png
+            found=0
+            xwininfo -root -tree | grep -q "sample.md - Openza Reader" && found=1
+            ps -eo args | grep -c "[W]ebKit.*Process" || true
+            kill "$app" || true
+            [ "$found" = 1 ]
+          '
+
+      - name: Show what the app and the confinement reported
+        if: always()
+        run: |
+          cat artifacts/smoke/snap.log || true
+          sudo dmesg | grep -i 'apparmor="DENIED".*openza' | tail -n 20 || true
+
+      - name: Keep the Snap and screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reader-linux-snap
+          path: |
+            ${{ steps.snapcraft.outputs.snap }}
+            artifacts/smoke/
