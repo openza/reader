@@ -56,11 +56,15 @@ A simple Markdown reader for Windows.
 Description:
 
 ```text
-Openza Reader is a Markdown reader for Windows with a clean, simple reading page.
+Openza Reader opens Markdown files as clean, easy-to-read pages.
 
-Open Markdown files from File Explorer, drag and drop documents into the app, reopen recent files, browse headings with a table of contents, search rendered text, change the text size, copy selected content, and choose an installed editor from Windows when you need to make changes.
+Open a file from File Explorer or drop it into the window. Jump between headings in the sidebar, search the page, and pick up again from your recent files.
 
-Openza Reader focuses on clean, safe reading. Switch between Preview, Raw, and Side by side read-only modes, choose a reader theme, and control remote image loading from Settings. Markdown is treated as untrusted input, raw HTML is not run, scripts are blocked by construction, and external navigation is handled through the system browser.
+Read in a light, dark or sepia theme, and make the text larger or smaller. You can also see the original Markdown, on its own or side by side with the page.
+
+Reader never changes your files. When you want to edit one, open it in the editor you already use.
+
+It's also careful with files from other people: code hidden in a document doesn't run, links open in your browser, and you choose in Settings whether pictures from the internet are loaded.
 ```
 
 Keywords:
