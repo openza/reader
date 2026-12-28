@@ -14,7 +14,7 @@ These steps require the project owner's Microsoft Partner Center account:
 2. Reserve the app name `Openza Reader`.
 3. On Windows, run `./scripts/windows/package-msix.ps1`. No signing certificate is needed; the Store signs the package.
 4. Upload the `.msix` from `artifacts/msix/` in Partner Center.
-5. For a private test first, upload it to a package flight (below) instead of the main submission.
+5. A private test through a package flight (below) is optional.
 6. Complete Store listing, age rating, pricing, privacy, and support fields.
 7. Submit for certification.
 8. After certification completes, verify the public Store listing and install path.
@@ -114,9 +114,14 @@ Free
 ## Store Release Notes For 1.2.0
 
 ```text
-A new look for Openza Reader: a quieter top bar, a sidebar with contents and recent files, one "Aa" menu for text size, theme and view, and dark and sepia themes that colour the whole window.
+Openza Reader has a new, calmer look.
 
-This update also fixes a security problem where a specially written Markdown file could run a script in the reading view.
+• A simpler top bar, with text size, theme and view together under "Aa"
+• A sidebar with your document's contents and recent files
+• Dark and sepia themes now colour the whole window
+• Your settings and recent files stay as they were
+
+This update also fixes a security problem where a specially made Markdown file could run hidden code when opened.
 ```
 
 ## Store Release Notes For 1.1.0

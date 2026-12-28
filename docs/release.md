@@ -5,7 +5,17 @@
 Openza Reader `1.2.0` moves the app to Avalonia, with the same features as before and a new look.
 
 - Release notes: [release-notes/v1.2.0.md](release-notes/v1.2.0.md)
-- Submit it first as a Store package flight for the maintainer, then to everyone (see [store-submission.md](store-submission.md)).
+- Released to everyone directly (no package flight).
+
+Steps, in order. Do 2 to 5 in one go, because the pushed code shows the security fix before users have it.
+
+1. Take new Store screenshots on Windows (1366x768 or larger, made-up documents).
+2. Push the branch and open the pull request. CI builds, tests, and runs the Windows Store update check.
+3. Check the update check's screenshots, then merge.
+4. Download the `unsigned-store-candidate-msix` artifact of the update check.
+5. In Partner Center, upload the package and screenshots, update the description and "What's new" (see [store-submission.md](store-submission.md)), and submit.
+6. When the Store shows 1.2.0, update an installed Reader from the Store and check settings, recent files, double-click and drag from File Explorer.
+7. Tag `v1.2.0` and publish the GitHub release with the release notes.
 - GitHub Releases are source snapshots and release notes. Microsoft Store remains the trusted install and update channel.
 
 ## V1 Release Bar
