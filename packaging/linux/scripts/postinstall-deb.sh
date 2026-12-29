@@ -28,6 +28,7 @@ if [ -f "$keyring" ] \
   && [ "${OPENZA_SKIP_REPO_SETUP:-0}" != "1" ] \
   && [ ! -f /etc/default/openza-reader-no-repo ] \
   && [ -d /etc/apt/sources.list.d ] \
+  && [ ! -f "$sources_file" ] \
   && ! has_existing_apt_source; then
   cat >"$sources_file" <<'SOURCES'
 # Managed by openza-reader package

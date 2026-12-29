@@ -30,6 +30,7 @@ fi
 printf '# Openza Reader on %s\n\nSome **bold** text.\n\n- one\n- two\n\n## Second heading\n' "$distro" > /tmp/sample.md
 export OPENZA_READER_DATA_DIR=/tmp/reader-data
 xvfb-run -a -s '-screen 0 1200x800x24' bash -c '
+  set -e
   openza-reader /tmp/sample.md >/tmp/run.log 2>&1 &
   app=$!
   sleep 12

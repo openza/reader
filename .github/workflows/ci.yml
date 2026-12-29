@@ -125,6 +125,7 @@ jobs:
           mkdir -p artifacts/smoke
           printf '# Openza Reader as a Snap\n\nSome **bold** text.\n\n- one\n- two\n\n## Second heading\n' > "$HOME/sample.md"
           xvfb-run -a -s '-screen 0 1200x800x24' bash -c '
+            set -e
             snap run openza-reader "$HOME/sample.md" > artifacts/smoke/snap.log 2>&1 &
             app=$!
             sleep 25
