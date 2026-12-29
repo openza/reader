@@ -9,7 +9,7 @@ Openza Reader is a read-only Markdown reader built with Avalonia, with a portabl
 | App | Platform | Status |
 | --- | --- | --- |
 | `Openza.Reader.Avalonia` | Windows | The app from Store version 1.2.0 on, shipped as MSIX |
-| `Openza.Reader.Avalonia` | Linux | `.deb`, `.rpm` and Snap packages; not published yet |
+| `Openza.Reader.Avalonia` | Linux | `.deb` and `.rpm` on `packages.openza.org`; Snap not published yet |
 | `Openza.Reader` | Windows | The earlier WinUI 3 app (Store versions up to 1.1.x), kept until 1.2.0 is out |
 
 User guide: [openza.org/reader](https://openza.org/reader/)
