@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Openza Reader
+Comment=Read Markdown files
+Exec=openza-reader %F
+Icon=${SNAP}/meta/gui/openza-reader.png
+Terminal=false
+Categories=Office;Viewer;
+Keywords=markdown;md;reader;viewer;
+MimeType=text/markdown;text/x-markdown;
+StartupNotify=true
+StartupWMClass=Openza.Reader

@@ -9,7 +9,7 @@ Openza Reader is a read-only Markdown reader built with Avalonia, with a portabl
 | App | Platform | Status |
 | --- | --- | --- |
 | `Openza.Reader.Avalonia` | Windows | The app from Store version 1.2.0 on, shipped as MSIX |
-| `Openza.Reader.Avalonia` | Linux | Builds and runs from source; not packaged yet |
+| `Openza.Reader.Avalonia` | Linux | `.deb`, `.rpm` and Snap packages; not published yet |
 | `Openza.Reader` | Windows | The earlier WinUI 3 app (Store versions up to 1.1.x), kept until 1.2.0 is out |
 
 User guide: [openza.org/reader](https://openza.org/reader/)
@@ -59,6 +59,14 @@ Build the Store package on Windows:
 ```
 
 On Windows the app draws its window without the graphics card, which uses much less memory. Set `OPENZA_READER_RENDER=gpu` to turn the graphics card on.
+
+Build the Linux packages (needs `nfpm` and `gpg`):
+
+```bash
+bash packaging/linux/build-linux-packages.sh
+```
+
+They are published to `packages.openza.org`, which Openza Reader shares with Openza Tasks, by the publishing workflow in [openza/tasks](https://github.com/openza/tasks/blob/main/docs/linux-packages-release.md).
 
 See [docs/store-submission.md](docs/store-submission.md) for release and Store maintenance notes.
 
