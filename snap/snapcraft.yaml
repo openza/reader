@@ -3,8 +3,15 @@ title: Openza Reader
 version: '1.2.1'
 summary: Read Markdown files
 description: |
-  Openza Reader opens Markdown files and shows them as clean, readable pages,
-  with a table of contents, search and recent files. It does not change your files.
+  Openza Reader opens Markdown files as clean, easy-to-read pages.
+
+  Open a file from your file manager or drop it into the window. Jump between headings in the
+  sidebar, search the page, and pick up again from your recent files.
+
+  Read in a light, dark or sepia theme, and make the text larger or smaller. You can also see the
+  original Markdown, on its own or side by side with the page.
+
+  Reader never changes your files. When you want to edit one, open it in the editor you already use.
 license: MIT
 website: https://openza.org/reader/
 source-code: https://github.com/openza/reader
