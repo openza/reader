@@ -11,26 +11,22 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Ubuntu, install both from packages.openza.org
+      - name: The way a user installs, download one file then update from the repository
         run: |
-          docker run --rm -v "$PWD/packaging/linux:/l:ro" ubuntu:24.04 bash -ec '
+          docker run --rm ubuntu:24.04 bash -ec '
             export DEBIAN_FRONTEND=noninteractive
-            apt-get update -qq; apt-get install -y -qq ca-certificates gpg >/dev/null
-            gpg --dearmor -o /tmp/k.gpg /l/openza-archive-keyring.asc
-            echo "deb [signed-by=/tmp/k.gpg] https://packages.openza.org/apt stable main" > /etc/apt/sources.list.d/bootstrap.list
-            apt-get update -qq
-            apt-cache madison openza-reader openza-tasks
-            apt-get install -y -qq openza-reader openza-tasks >/dev/null
-            dpkg-query -W openza-reader openza-tasks
-            rm /etc/apt/sources.list.d/bootstrap.list
-            ls /etc/apt/sources.list.d/; apt-get update -qq; apt-cache policy openza-reader | grep packages.openza.org
+            apt-get update -qq; apt-get install -y -qq ca-certificates curl >/dev/null
+            curl -fsS -o /tmp/r.deb https://packages.openza.org/apt/pool/main/o/openza-reader/openza-reader_1.2.1_amd64.deb
+            apt-get install -y -qq /tmp/r.deb >/dev/null
+            ls /etc/apt/sources.list.d/
+            apt-get update 2>&1 | grep -E "openza|^W|^E"
+            apt-cache policy openza-reader
           ' 2>&1 | tee /tmp/u.log
-      - name: Fedora, install both from packages.openza.org
-        run: |
-          docker run --rm -v "$PWD/packaging/linux:/l:ro" fedora:latest bash -ec '
-            printf "[boot]\nname=boot\nbaseurl=https://packages.openza.org/rpm/x86_64\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file:///l/openza-archive-keyring.asc\n" > /etc/yum.repos.d/boot.repo
-            dnf -y -q install openza-reader openza-tasks
-            rpm -q openza-reader openza-tasks
+          docker run --rm fedora:latest bash -ec '
+            dnf -y -q install https://packages.openza.org/rpm/x86_64/packages/openza-reader-1.2.1-1.x86_64.rpm >/dev/null
+            ls /etc/yum.repos.d/ | grep openza
+            dnf -y makecache --repo openza-reader
+            dnf -q repoquery --repo openza-reader openza-reader openza-tasks
           ' 2>&1 | tee /tmp/f.log
       - name: Report
         if: always()
