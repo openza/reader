@@ -280,6 +280,37 @@ public sealed class FeedTests : IDisposable
         Assert.Equal("/dotnet/feed", found.Address.AbsolutePath.TrimEnd('/'));
     }
 
+    [Fact]
+    public void KeepsAReadMarkThatCouldNotBeStored()
+    {
+        var library = new FeedLibrary(_folder);
+        var feed = library.Add(new FoundFeed(Address, Parse(Rss(Item("1"), Item("2"))), null, null));
+        // A folder where the new file should go makes the write fail.
+        var blocked = Path.Combine(_folder, "Feeds", feed.Id + ".json.tmp");
+        Directory.CreateDirectory(blocked);
+        library.MarkRead(feed.Id, [library.Articles(feed.Id)[0]]);
+        Assert.True(library.TakeWriteFailure());
+
+        Directory.Delete(blocked);
+        library.MarkRead(feed.Id, [library.Articles(feed.Id)[1]]);
+
+        Assert.Equal(0, new FeedLibrary(_folder).Unread(feed.Id));
+    }
+
+    [Fact]
+    public void StillReportsAnotherProcesssChangeAfterWritingItself()
+    {
+        var first = new FeedLibrary(_folder);
+        var feed = first.Add(new FoundFeed(Address, Parse(Rss(Item("1"), Item("2"))), null, null));
+        var second = new FeedLibrary(_folder);
+
+        first.MarkRead(feed.Id, [first.Articles(feed.Id)[0]]);
+        second.MarkRead(feed.Id, [second.Articles(feed.Id)[1]]);
+
+        Assert.True(second.Reload());
+        Assert.False(second.Reload());
+    }
+
     private sealed class Site(Func<Uri, string?> page) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

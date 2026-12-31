@@ -14,13 +14,16 @@ public sealed class FeedLibrary
     private readonly Dictionary<string, List<Article>> _articles = [];
     // Each file as this process last read or wrote it, to tell when another has changed it.
     private readonly Dictionary<string, string> _seen = [];
-    private bool _locked, _writeFailed;
+    // Read marks not yet stored, so that reading the disk again does not lose them.
+    private readonly Dictionary<string, HashSet<string>> _unsavedRead = [];
+    private bool _locked, _writeFailed, _readFailed, _unannounced;
 
     public FeedLibrary(string folder)
     {
         _folder = Path.Combine(folder, "Feeds");
         _feeds.AddRange(Read<List<Feed>>(ListPath) ?? []);
         foreach (var feed in _feeds) _articles[feed.Id] = Read<List<Article>>(ArticlesPath(feed.Id)) ?? [];
+        _unannounced = false;
     }
 
     /// <summary>True once after a write has failed, so the app can say so.</summary>
@@ -36,9 +39,16 @@ public sealed class FeedLibrary
     /// <summary>Takes in what another Reader process has written. False when there is nothing new.</summary>
     public bool Reload()
     {
-        if (!Changed(ListPath) && !_feeds.Any(f => Changed(ArticlesPath(f.Id)))) return false;
-        using var held = Lock(reloadAll: true);
-        return held is not null;
+        if (Changed(ListPath) || _feeds.Any(f => Changed(ArticlesPath(f.Id))))
+        {
+            using var held = Lock(reloadAll: true);
+            if (held is null) return false;
+        }
+
+        // A change may already have been read by an earlier write of this process, without the screen hearing of it.
+        var news = _unannounced;
+        _unannounced = false;
+        return news;
     }
 
     private bool Changed(string path)
@@ -119,6 +129,8 @@ public sealed class FeedLibrary
     {
         var passed = articles.Where(a => !a.Read).ToList();
         if (passed.Count == 0) return;
+        if (!_unsavedRead.TryGetValue(feedId, out var unsaved)) _unsavedRead[feedId] = unsaved = [];
+        unsaved.UnionWith(passed.Select(a => a.Id));
         using var held = Lock(feedId);
         // A refresh may have replaced the objects the screen still holds.
         var ids = passed.Select(a => a.Id).ToHashSet();
@@ -152,13 +164,27 @@ public sealed class FeedLibrary
             return null;
         }
 
+        _readFailed = false;
         if (Read<List<Feed>>(ListPath) is { } feeds)
         {
             _feeds.Clear();
             _feeds.AddRange(feeds);
             foreach (var gone in _articles.Keys.Except(feeds.Select(f => f.Id)).ToList()) _articles.Remove(gone);
             foreach (var feed in feeds.Where(f => reloadAll || f.Id == feedId || !_articles.ContainsKey(f.Id)))
-                if (Read<List<Article>>(ArticlesPath(feed.Id)) is { } articles) _articles[feed.Id] = articles;
+                if (Read<List<Article>>(ArticlesPath(feed.Id)) is { } articles)
+                {
+                    if (_unsavedRead.TryGetValue(feed.Id, out var unsaved))
+                        foreach (var article in articles.Where(a => unsaved.Contains(a.Id))) article.Read = true;
+                    _articles[feed.Id] = articles;
+                }
+        }
+
+        // What could not be read must not be written over.
+        if (_readFailed)
+        {
+            held.Dispose();
+            _writeFailed = true;
+            return null;
         }
 
         _locked = true;
@@ -183,7 +209,12 @@ public sealed class FeedLibrary
 
     private bool SaveList() => Write(ListPath, _feeds);
 
-    private bool SaveArticles(string feedId) => Write(ArticlesPath(feedId), _articles[feedId]);
+    private bool SaveArticles(string feedId)
+    {
+        if (!Write(ArticlesPath(feedId), _articles[feedId])) return false;
+        _unsavedRead.Remove(feedId);
+        return true;
+    }
 
     private T? Read<T>(string path) where T : class
     {
@@ -191,11 +222,13 @@ public sealed class FeedLibrary
         {
             if (!File.Exists(path)) return null;
             var text = File.ReadAllText(path);
+            if (_seen.GetValueOrDefault(path) != text) _unannounced = true;
             _seen[path] = text;
             return JsonSerializer.Deserialize<T>(text);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
+            if (exception is not JsonException) _readFailed = true;
             // Keep the unreadable file aside instead of writing over it.
             try { File.Copy(path, path + ".damaged", overwrite: true); }
             catch (Exception copy) when (copy is IOException or UnauthorizedAccessException) { }

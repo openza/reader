@@ -15,7 +15,8 @@ public sealed partial class MainWindow
     // One for every window of this process, so two windows do not write over each other.
     private static FeedLibrary? _sharedLibrary;
     private static readonly FeedClient Client = new();
-    private static Task? _refreshing;
+    // Gives the names of the feeds that could not be updated.
+    private static Task<List<string>>? _refreshing;
     private static DateTimeOffset _lastRefresh;
     // Another Reader window is often another process; its changes arrive as changed files.
     private static FileSystemWatcher? _libraryWatcher;
@@ -143,6 +144,11 @@ public sealed partial class MainWindow
 
         RefreshFeeds();
         if (_feed is not null) FillArticles();
+        ShowWriteFailure();
+    }
+
+    private void ShowWriteFailure()
+    {
         if (Library.TakeWriteFailure()) ShowMessage("Your feeds could not be saved on this computer.");
     }
 
@@ -234,6 +240,8 @@ public sealed partial class MainWindow
         if (_feed is null) return;
         _feed = null;
         ClearArticle();
+        ListPane.IsVisible = false;
+        LeftCommands.IsVisible = true;
         RefreshFeeds();
     }
 
@@ -292,6 +300,8 @@ public sealed partial class MainWindow
 
     private async Task OpenArticleAsync(ArticleRow row)
     {
+        // The list can still be on screen for a moment while a file is being opened instead.
+        if (_feed is null) return;
         ClosePage();
         var request = ++_openRequest;
         await CloseFindAsync();
@@ -303,6 +313,7 @@ public sealed partial class MainWindow
             Library.MarkRead(row.FeedId, [row.Article]);
             row.Refresh();
             RefreshFeeds();
+            ShowWriteFailure();
             ArticleRead?.Invoke(this);
         }
         var fetch = FetchFullArticleAsync(row);
@@ -379,6 +390,7 @@ public sealed partial class MainWindow
         if (_feed is null || Articles.ItemsSource is not IEnumerable<ArticleRow> rows) return;
         foreach (var feed in rows.GroupBy(r => r.FeedId))
             Library.MarkRead(feed.Key, feed.Select(r => r.Article));
+        ShowWriteFailure();
         _keptInUnread.Clear();
         FeedsChanged?.Invoke();
     }
@@ -387,19 +399,19 @@ public sealed partial class MainWindow
     {
         if (Library.Feeds.Count == 0) return;
         RefreshButton.IsEnabled = false;
-        var failed = new List<string>();
         // A visit already under way, from this window or another, is enough.
         var running = _refreshing;
         if (running is null || running.IsCompleted)
-            running = _refreshing = VisitFeedsAsync(failed);
-        await running;
+            running = _refreshing = VisitFeedsAsync();
+        var failed = await running;
         RefreshButton.IsEnabled = true;
         if (sayProblems && failed.Count > 0 && _feed is not null)
             ShowMessage(failed.Count == 1 ? $"{failed[0]} could not be updated." : $"{failed.Count} feeds could not be updated.");
     }
 
-    private static async Task VisitFeedsAsync(List<string> failed)
+    private static async Task<List<string>> VisitFeedsAsync()
     {
+        var failed = new List<string>();
         _lastRefresh = DateTimeOffset.Now;
         using var gate = new SemaphoreSlim(4);
         await Task.WhenAll(Library.Feeds.ToList().Select(async feed =>
@@ -416,5 +428,6 @@ public sealed partial class MainWindow
             finally { gate.Release(); }
         }));
         FeedsChanged?.Invoke();
+        return failed;
     }
 }
