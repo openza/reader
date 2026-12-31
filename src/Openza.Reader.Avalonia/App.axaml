@@ -23,6 +23,7 @@
                     <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#475569" />
                     <SolidColorBrush x:Key="OpenzaHoverBrush" Color="#F0F3F6" />
                     <SolidColorBrush x:Key="OpenzaListSelectedBrush" Color="#E6EBF1" />
+                    <SolidColorBrush x:Key="OpenzaListSelectedBorderBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="OpenzaSidebarBrush" Color="#1E293B" />
                     <SolidColorBrush x:Key="OpenzaSidebarHoverBrush" Color="#293649" />
                     <SolidColorBrush x:Key="OpenzaSidebarLineBrush" Color="#36445A" />
@@ -43,6 +44,7 @@
                     <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#94A3B8" />
                     <SolidColorBrush x:Key="OpenzaHoverBrush" Color="#172033" />
                     <SolidColorBrush x:Key="OpenzaListSelectedBrush" Color="#2B374B" />
+                    <SolidColorBrush x:Key="OpenzaListSelectedBorderBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="OpenzaSidebarBrush" Color="#0B1019" />
                     <SolidColorBrush x:Key="OpenzaSidebarHoverBrush" Color="#172033" />
                     <SolidColorBrush x:Key="OpenzaSidebarLineBrush" Color="#1F2A3C" />
@@ -152,16 +154,19 @@
 
         <Style Selector="Border.article">
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
         </Style>
         <Style Selector="ListBoxItem:pointerover Border.article">
             <Setter Property="Background" Value="{DynamicResource OpenzaHoverBrush}" />
         </Style>
         <Style Selector="ListBoxItem:selected Border.article">
             <Setter Property="Background" Value="{DynamicResource OpenzaListSelectedBrush}" />
+            <!-- Only High Contrast gives this a colour. -->
+            <Setter Property="BorderBrush" Value="{DynamicResource OpenzaListSelectedBorderBrush}" />
         </Style>
         <Style Selector="ListBoxItem:focus-visible Border.article">
             <Setter Property="BorderBrush" Value="{DynamicResource OpenzaSecondaryBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
         </Style>
 
         <Style Selector="TextBlock.article-title">

@@ -9,7 +9,8 @@ public static class FullArticle
     private const int ShortText = 1500;
 
     public static bool Wanted(Article article) =>
-        article.FullHtml is null && article.Link.Length > 0 && FeedParser.Text(article.Html).Length < ShortText;
+        article.FullHtml is null && article.Link.Length > 0
+        && (article.SummaryOnly || FeedParser.Text(article.Html).Length < ShortText);
 
     /// <summary>The article's text from its page, cleaned; null when it adds nothing to what the feed sent.</summary>
     public static string? Extract(Stream page, Uri address, Article article)

@@ -73,7 +73,7 @@ public sealed partial class AddFeedWindow : Window
         // Anything a strange website can cause ends here, with a plain sentence.
         catch (Exception exception)
         {
-            if (search != _search) return;
+            if (search != _search || search.IsCancellationRequested) return;
             _searched = "";
             Say(exception is FeedException ? exception.Message : "This address could not be read.");
         }

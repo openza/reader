@@ -75,7 +75,8 @@ public static partial class FeedParser
             // A date in the future would keep an article at the top for ever.
             Published = date is { } d && d <= now ? d : now,
             Summary = text.Length > SummaryLength ? text[..SummaryLength] : text,
-            Html = html
+            Html = html,
+            SummaryOnly = body?.Name.LocalName == "summary"
         };
     }
 

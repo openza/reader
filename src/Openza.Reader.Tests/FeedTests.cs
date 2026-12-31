@@ -182,13 +182,67 @@ public sealed class FeedTests : IDisposable
     {
         var library = new FeedLibrary(_folder);
         var feed = library.Add(new FoundFeed(Address, Parse(Rss(Item("1"))), null, null));
-        library.SetFullText(feed.Id, "1", "<p>Whole</p>");
+        Assert.True(library.SetFullText(feed.Id, library.Articles(feed.Id)[0], "<p>Whole</p>"));
 
         library.Update(feed.Id, new FetchResult(Parse(Rss(Item("1"))), null, null));
         Assert.Equal("<p>Whole</p>", new FeedLibrary(_folder).Articles(feed.Id)[0].FullHtml);
 
         library.Update(feed.Id, new FetchResult(Parse(Rss(Item("1", "Changed"))), null, null));
         Assert.Null(library.Articles(feed.Id)[0].FullHtml);
+    }
+
+    [Fact]
+    public void TwoProcessesDoNotWriteOverEachOther()
+    {
+        var first = new FeedLibrary(_folder);
+        var one = first.Add(new FoundFeed(Address, Parse(Rss(Item("1"), Item("2"))), null, null));
+        var second = new FeedLibrary(_folder);
+        var two = second.Add(new FoundFeed(new Uri("https://other.example/feed"), Parse(Rss(Item("3"))), null, null));
+
+        first.MarkRead(one.Id, [first.Articles(one.Id)[0]]);
+        second.MarkRead(one.Id, [second.Articles(one.Id)[1]]);
+
+        var again = new FeedLibrary(_folder);
+        Assert.Equal(2, again.Feeds.Count);
+        Assert.Equal(0, again.Unread(one.Id));
+
+        second.Remove(two.Id);
+        first.Update(two.Id, new FetchResult(Parse(Rss(Item("4"))), null, null));
+        Assert.Single(new FeedLibrary(_folder).Feeds);
+    }
+
+    [Fact]
+    public void KeepsAnArticleReadWhenARefreshHasReplacedIt()
+    {
+        var library = new FeedLibrary(_folder);
+        var feed = library.Add(new FoundFeed(Address, Parse(Rss(Item("1"))), null, null));
+        var old = library.Articles(feed.Id)[0];
+
+        library.Update(feed.Id, new FetchResult(Parse(Rss(Item("1"))), null, null));
+        library.MarkRead(feed.Id, [old]);
+
+        Assert.Equal(0, new FeedLibrary(_folder).Unread(feed.Id));
+    }
+
+    [Fact]
+    public void DropsFetchedTextWhenTheArticleChangedMeanwhile()
+    {
+        var library = new FeedLibrary(_folder);
+        var feed = library.Add(new FoundFeed(Address, Parse(Rss(Item("1"))), null, null));
+        var asked = library.Articles(feed.Id)[0];
+
+        library.Update(feed.Id, new FetchResult(Parse(Rss(Item("1", "Changed"))), null, null));
+
+        Assert.False(library.SetFullText(feed.Id, asked, "<p>Old</p>"));
+        Assert.Null(library.Articles(feed.Id)[0].FullHtml);
+    }
+
+    [Fact]
+    public void FillsOutEvenALongSummary()
+    {
+        var atom = $"<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>A</title><entry><id>1</id><title>T</title><link href=\"/1\"/><summary>{new string('a', 2000)}</summary></entry></feed>";
+
+        Assert.True(FullArticle.Wanted(Parse(atom).Articles[0]));
     }
 
     private sealed class Site(Func<Uri, string?> page) : HttpMessageHandler

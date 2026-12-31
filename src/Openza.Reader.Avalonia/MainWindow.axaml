@@ -113,7 +113,7 @@
                             <DataTemplate>
                                 <StackPanel>
                                     <TextBlock Classes="secondary" Text="{Binding Day}" IsVisible="{Binding HasDay}" FontSize="12" Margin="10,10,10,4" />
-                                    <Border Classes="article" CornerRadius="8" Padding="6,8,10,9">
+                                    <Border Classes="article" CornerRadius="8" Padding="4,6,8,7">
                                         <Grid ColumnDefinitions="16,*" RowDefinitions="Auto,Auto,Auto">
                                             <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                 <TextBlock Classes="secondary" Text="{Binding Source}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />

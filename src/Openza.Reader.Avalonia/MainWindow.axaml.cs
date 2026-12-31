@@ -214,12 +214,16 @@ public sealed partial class MainWindow : Window
         }
 
         MessageBar.IsVisible = false;
+        var request = ++_openRequest;
         await CloseFindAsync();
+        if (request != _openRequest) return;
+        var (feed, article) = (_feed, _article);
         LeaveFeeds();
         _file = path;
         _view = _preferences.ViewMode;
         ClosePage();
         var shown = await RenderAsync(keepScroll: false);
+        if (shown == false && feed is not null) await ReturnToFeedsAsync(feed, article);
         // False or null: it could not be read, or something newer took over and finishes the job.
         if (shown != true || _file != path) return;
         _store.AddRecentFile(path);
@@ -596,6 +600,8 @@ public sealed partial class MainWindow : Window
             WindowState = _stateBeforeFocus;
         }
 
+        ListPane.IsVisible = _feed is not null && !Page.IsVisible && !on;
+        LeftCommands.IsVisible = !ListPane.IsVisible;
         UpdateSidebar();
     }
 

@@ -18,6 +18,8 @@ public sealed partial class MainWindow
     private static Task? _refreshing;
     private static DateTimeOffset _lastRefresh;
     private static event Action? FeedsChanged;
+    // Raised by the window that marked an article read, for the others.
+    private static event Action<MainWindow>? ArticleRead;
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(30);
 
     private static FeedLibrary Library => _sharedLibrary ??= new FeedLibrary(Desktop.LibraryFolder);
@@ -25,6 +27,8 @@ public sealed partial class MainWindow
     // Null while a file is shown; empty for all unread; otherwise a feed's id.
     private string? _feed;
     private ArticleRow? _article;
+    // A newer choice made while an article or file is being opened wins.
+    private int _openRequest;
     // Unread articles opened since the list was chosen stay in it, so it does not jump under the pointer.
     private readonly HashSet<string> _keptInUnread = [];
     // Pages asked for and, when they gave nothing, not asked again until the app is restarted.
@@ -64,12 +68,20 @@ public sealed partial class MainWindow
             global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Feeds.ContextRequested += (_, e) => _pointedFeed = (e.Source as Control)?.DataContext as FeedRow ?? _pointedFeed;
 
+        // In a short window both lists give way, so every line stays reachable by scrolling.
+        SideLists.SizeChanged += (_, e) =>
+        {
+            Feeds.MaxHeight = Math.Min(300, e.NewSize.Height * 0.4);
+            Recent.MaxHeight = Math.Min(260, e.NewSize.Height * 0.3);
+        };
         FeedsChanged += OnFeedsChanged;
+        ArticleRead += OnArticleRead;
         _refreshTimer.Tick += async (_, _) => await RefreshFeedsAsync(sayProblems: false);
         _refreshTimer.Start();
         Closed += (_, _) =>
         {
             FeedsChanged -= OnFeedsChanged;
+            ArticleRead -= OnArticleRead;
             _refreshTimer.Stop();
         };
         Opened += async (_, _) =>
@@ -83,10 +95,22 @@ public sealed partial class MainWindow
 
     private void OnFeedsChanged()
     {
-        if (_feed is { Length: > 0 } id && Library.Feeds.All(f => f.Id != id)) _feed = "";
+        if (_feed is not null)
+        {
+            if (_article is { } shown && Library.Feeds.All(f => f.Id != shown.FeedId)) ClearArticle();
+            if (Library.Feeds.Count == 0) _feed = null;
+            else if (_feed.Length > 0 && Library.Feeds.All(f => f.Id != _feed)) _feed = "";
+            ShowDocument();
+        }
+
         RefreshFeeds();
         if (_feed is not null) FillArticles();
-        if (Library.WriteFailed) ShowMessage("Your feeds could not be saved on this computer.");
+        if (Library.TakeWriteFailure()) ShowMessage("Your feeds could not be saved on this computer.");
+    }
+
+    private void OnArticleRead(MainWindow sender)
+    {
+        if (sender != this) OnFeedsChanged();
     }
 
     private void RefreshFeeds()
@@ -153,6 +177,19 @@ public sealed partial class MainWindow
         ShowDocument();
     }
 
+    // A file that could not be read leaves the reader where it was.
+    private async Task ReturnToFeedsAsync(string feed, ArticleRow? article)
+    {
+        if (Library.Feeds.Count == 0) return;
+        _feed = Library.Feeds.Any(f => f.Id == feed) ? feed : "";
+        _article = article is not null && Library.Feeds.Any(f => f.Id == article.FeedId) ? article : null;
+        _file = _shownFile = null;
+        RefreshFeeds();
+        FillArticles();
+        ShowDocument();
+        await RenderArticleAsync(keepScroll: false);
+    }
+
     // Called when a file is opened instead.
     private void LeaveFeeds()
     {
@@ -165,6 +202,7 @@ public sealed partial class MainWindow
     private void ClearArticle()
     {
         _article = null;
+        _openRequest++;
         _renderRequest++;
         _pageReady = false;
         _pageUri = null;
@@ -217,7 +255,9 @@ public sealed partial class MainWindow
     private async Task OpenArticleAsync(ArticleRow row)
     {
         ClosePage();
+        var request = ++_openRequest;
         await CloseFindAsync();
+        if (request != _openRequest || Library.Feeds.All(f => f.Id != row.FeedId)) return;
         _article = row;
         _keptInUnread.Add(row.FeedId + row.Article.Id);
         if (row.Unread)
@@ -225,6 +265,7 @@ public sealed partial class MainWindow
             Library.MarkRead(row.FeedId, [row.Article]);
             row.Refresh();
             RefreshFeeds();
+            ArticleRead?.Invoke(this);
         }
         var fetch = FetchFullArticleAsync(row);
         await RenderArticleAsync(keepScroll: false);
@@ -234,15 +275,17 @@ public sealed partial class MainWindow
     // Asked for only when an article is opened, so no site is visited for what nobody reads.
     private async Task FetchFullArticleAsync(ArticleRow row)
     {
-        var key = row.FeedId + row.Article.Id;
+        var article = row.Article;
+        var key = row.FeedId + article.Id;
         if (!FullArticle.Wanted(row.Article) || _unreadable.Contains(key) || !_fetching.Add(key)) return;
         string? full = null;
-        try { full = await Task.Run(() => Client.FetchArticleAsync(row.Article)); }
+        try { full = await Task.Run(() => Client.FetchArticleAsync(article)); }
         // A page Reader cannot make sense of leaves the feed's own text on screen.
         catch (Exception) { }
         _fetching.Remove(key);
         if (full is null) _unreadable.Add(key);
-        else Library.SetFullText(row.FeedId, row.Article.Id, full);
+        // Text fetched for an article that has changed meanwhile is dropped.
+        else if (!Library.SetFullText(row.FeedId, article, full)) full = null;
         if (_article is { } shown && shown.FeedId + shown.Article.Id == key)
         {
             // The row may still hold the article as it was before a refresh.

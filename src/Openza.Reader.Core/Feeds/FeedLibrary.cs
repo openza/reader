@@ -10,18 +10,24 @@ namespace Openza.Reader.Feeds;
 public sealed class FeedLibrary
 {
     private readonly string _folder;
-    private readonly List<Feed> _feeds;
+    private readonly List<Feed> _feeds = [];
     private readonly Dictionary<string, List<Article>> _articles = [];
+    private bool _locked, _writeFailed;
 
     public FeedLibrary(string folder)
     {
         _folder = Path.Combine(folder, "Feeds");
-        _feeds = Read<List<Feed>>(ListPath) ?? [];
+        _feeds.AddRange(Read<List<Feed>>(ListPath) ?? []);
         foreach (var feed in _feeds) _articles[feed.Id] = Read<List<Article>>(ArticlesPath(feed.Id)) ?? [];
     }
 
-    /// <summary>Set when the last write failed, so the app can say so.</summary>
-    public bool WriteFailed { get; private set; }
+    /// <summary>True once after a write has failed, so the app can say so.</summary>
+    public bool TakeWriteFailure()
+    {
+        var failed = _writeFailed;
+        _writeFailed = false;
+        return failed;
+    }
 
     public IReadOnlyList<Feed> Feeds => _feeds;
 
@@ -33,34 +39,36 @@ public sealed class FeedLibrary
     public Feed Add(FoundFeed found)
     {
         var url = found.Address.AbsoluteUri;
+        using var held = Lock();
         if (_feeds.FirstOrDefault(f => f.Url == url) is { } known) return known;
         var feed = new Feed
         {
             Id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)))[..24].ToLowerInvariant(),
             Url = url,
-            Title = found.Feed.Title,
-            ETag = found.ETag,
-            LastModified = found.LastModified
+            Title = found.Feed.Title
         };
         _feeds.Add(feed);
         _articles[feed.Id] = Newest(found.Feed.Articles);
-        SaveArticles(feed.Id);
+        // Remembered as seen only once the articles are stored, so a failed write is fetched again.
+        if (SaveArticles(feed.Id)) (feed.ETag, feed.LastModified) = (found.ETag, found.LastModified);
         SaveList();
         return feed;
     }
 
     public void Remove(string feedId)
     {
+        using var held = Lock();
         if (_feeds.RemoveAll(f => f.Id == feedId) == 0) return;
         _articles.Remove(feedId);
-        SaveList();
-        Try(() => File.Delete(ArticlesPath(feedId)));
+        if (SaveList()) Try(() => File.Delete(ArticlesPath(feedId)));
     }
 
     /// <summary>Takes in what a visit found. What has been read stays read.</summary>
     public void Update(string feedId, FetchResult result)
     {
-        if (result.Feed is null || _feeds.FirstOrDefault(f => f.Id == feedId) is not { } feed) return;
+        if (result.Feed is null) return;
+        using var held = Lock(feedId);
+        if (_feeds.FirstOrDefault(f => f.Id == feedId) is not { } feed) return;
         var merged = Articles(feedId).ToDictionary(a => a.Id);
         foreach (var article in result.Feed.Articles)
         {
@@ -68,7 +76,7 @@ public sealed class FeedLibrary
             {
                 article.Read = old.Read;
                 // Kept while the feed says the same; a changed article is fetched again.
-                if (old.Html == article.Html) article.FullHtml = old.FullHtml;
+                if (Same(old, article)) article.FullHtml = old.FullHtml;
                 // A feed without dates would otherwise move everything to the top on each visit.
                 if (old.Published < article.Published) article.Published = old.Published;
             }
@@ -76,27 +84,78 @@ public sealed class FeedLibrary
         }
 
         _articles[feedId] = Newest(merged.Values);
-        (feed.Title, feed.ETag, feed.LastModified) = (result.Feed.Title, result.ETag, result.LastModified);
-        SaveArticles(feedId);
+        feed.Title = result.Feed.Title;
+        if (SaveArticles(feedId)) (feed.ETag, feed.LastModified) = (result.ETag, result.LastModified);
         SaveList();
     }
 
-    public void SetFullText(string feedId, string articleId, string html)
+    /// <summary>False when the article has changed or gone since its page was asked for.</summary>
+    public bool SetFullText(string feedId, Article asked, string html)
     {
-        if (Articles(feedId).FirstOrDefault(a => a.Id == articleId) is not { } article) return;
+        using var held = Lock(feedId);
+        if (Articles(feedId).FirstOrDefault(a => a.Id == asked.Id) is not { } article || !Same(article, asked)) return false;
         article.FullHtml = html;
         SaveArticles(feedId);
+        return true;
     }
 
     public void MarkRead(string feedId, IEnumerable<Article> articles)
     {
-        var changed = false;
-        foreach (var article in articles.Where(a => !a.Read))
+        var passed = articles.Where(a => !a.Read).ToList();
+        if (passed.Count == 0) return;
+        using var held = Lock(feedId);
+        // A refresh may have replaced the objects the screen still holds.
+        var ids = passed.Select(a => a.Id).ToHashSet();
+        foreach (var article in passed.Concat(Articles(feedId).Where(a => ids.Contains(a.Id)))) article.Read = true;
+        if (_articles.ContainsKey(feedId)) SaveArticles(feedId);
+    }
+
+    private static bool Same(Article one, Article other) => one.Html == other.Html && one.Link == other.Link;
+
+    /// <summary>
+    /// Another Reader process may be running, so every change is made to what is on disk now, one process at a time.
+    /// </summary>
+    private IDisposable? Lock(string? feedId = null)
+    {
+        FileStream? held = null;
+        for (var attempt = 0; attempt < 100 && held is null; attempt++)
         {
-            article.Read = true;
-            changed = true;
+            try
+            {
+                Directory.CreateDirectory(_folder);
+                held = new FileStream(Path.Combine(_folder, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) { Thread.Sleep(20); }
+            catch (UnauthorizedAccessException) { break; }
         }
-        if (changed) SaveArticles(feedId);
+
+        // Without the lock the change stays on screen but is not written over another process's work.
+        if (held is null)
+        {
+            _writeFailed = true;
+            return null;
+        }
+
+        if (Read<List<Feed>>(ListPath) is { } feeds)
+        {
+            _feeds.Clear();
+            _feeds.AddRange(feeds);
+            foreach (var gone in _articles.Keys.Except(feeds.Select(f => f.Id)).ToList()) _articles.Remove(gone);
+            foreach (var feed in feeds.Where(f => f.Id == feedId || !_articles.ContainsKey(f.Id)))
+                if (Read<List<Article>>(ArticlesPath(feed.Id)) is { } articles) _articles[feed.Id] = articles;
+        }
+
+        _locked = true;
+        return new Held(this, held);
+    }
+
+    private sealed class Held(FeedLibrary library, FileStream file) : IDisposable
+    {
+        public void Dispose()
+        {
+            library._locked = false;
+            file.Dispose();
+        }
     }
 
     private static List<Article> Newest(IEnumerable<Article> articles) =>
@@ -106,9 +165,9 @@ public sealed class FeedLibrary
 
     private string ArticlesPath(string feedId) => Path.Combine(_folder, feedId + ".json");
 
-    private void SaveList() => Write(ListPath, _feeds);
+    private bool SaveList() => Write(ListPath, _feeds);
 
-    private void SaveArticles(string feedId) => Write(ArticlesPath(feedId), _articles[feedId]);
+    private bool SaveArticles(string feedId) => Write(ArticlesPath(feedId), _articles[feedId]);
 
     private static T? Read<T>(string path) where T : class
     {
@@ -122,23 +181,23 @@ public sealed class FeedLibrary
         }
     }
 
-    private void Write<T>(string path, T value) => Try(() =>
+    private bool Write<T>(string path, T value) => _locked && Try(() =>
     {
-        Directory.CreateDirectory(_folder);
         File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(value));
         File.Move(path + ".tmp", path, overwrite: true);
     });
 
-    private void Try(Action write)
+    private bool Try(Action write)
     {
         try
         {
             write();
-            WriteFailed = false;
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            WriteFailed = true;
+            _writeFailed = true;
+            return false;
         }
     }
 }
