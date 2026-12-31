@@ -59,7 +59,7 @@ Description:
 Openza Reader is a simple place to read: your Markdown files, and new articles from websites you like.
 
 Follow websites
-Add a website and its new articles arrive in one list. Read them as clean pages, without the clutter around them. If a website sends only a short preview, Reader gets the whole article for you. No account is needed, and your list of websites stays on your computer.
+Add a website and its new articles arrive in one list. Read them as clean pages, without the clutter around them. If a website sends only a short preview, Reader tries to get the whole article for you. No account is needed, and your list of websites stays on your computer.
 
 Read your files
 Open a file from File Explorer or drop it into the window. Jump between headings in the sidebar, search the page, and pick up again from your recent files. Reader never changes your files. When you want to edit one, open it in the editor you already use.
@@ -125,7 +125,7 @@ You can now follow websites in Openza Reader.
 
 • Add a website and see its new articles in one list
 • Read each article as a clean page
-• Get the whole article, even when the website sends only a preview
+• When a website sends only a preview, Reader tries to get the whole article
 • See what you have not read yet
 • No account needed. Your list stays on your computer
 ```
