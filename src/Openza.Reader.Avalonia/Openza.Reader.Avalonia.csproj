@@ -10,7 +10,7 @@
     <RootNamespace>Openza.Reader.Avalonia</RootNamespace>
     <AssemblyName>Openza.Reader</AssemblyName>
     <Product>Openza Reader</Product>
-    <Version>1.2.1</Version>
+    <Version>1.3.0</Version>
     <ApplicationIcon>reader.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- A reader does little work: one collector thread less per window. -->
