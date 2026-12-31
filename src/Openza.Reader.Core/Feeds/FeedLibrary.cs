@@ -12,6 +12,8 @@ public sealed class FeedLibrary
     private readonly string _folder;
     private readonly List<Feed> _feeds = [];
     private readonly Dictionary<string, List<Article>> _articles = [];
+    // Each file as this process last read or wrote it, to tell when another has changed it.
+    private readonly Dictionary<string, string> _seen = [];
     private bool _locked, _writeFailed;
 
     public FeedLibrary(string folder)
@@ -30,6 +32,20 @@ public sealed class FeedLibrary
     }
 
     public IReadOnlyList<Feed> Feeds => _feeds;
+
+    /// <summary>Takes in what another Reader process has written. False when there is nothing new.</summary>
+    public bool Reload()
+    {
+        if (!Changed(ListPath) && !_feeds.Any(f => Changed(ArticlesPath(f.Id)))) return false;
+        using var held = Lock(reloadAll: true);
+        return held is not null;
+    }
+
+    private bool Changed(string path)
+    {
+        try { return File.Exists(path) && File.ReadAllText(path) != _seen.GetValueOrDefault(path); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     public IReadOnlyList<Article> Articles(string feedId) =>
         _articles.TryGetValue(feedId, out var list) ? list : [];
@@ -115,7 +131,7 @@ public sealed class FeedLibrary
     /// <summary>
     /// Another Reader process may be running, so every change is made to what is on disk now, one process at a time.
     /// </summary>
-    private IDisposable? Lock(string? feedId = null)
+    private IDisposable? Lock(string? feedId = null, bool reloadAll = false)
     {
         FileStream? held = null;
         for (var attempt = 0; attempt < 100 && held is null; attempt++)
@@ -141,7 +157,7 @@ public sealed class FeedLibrary
             _feeds.Clear();
             _feeds.AddRange(feeds);
             foreach (var gone in _articles.Keys.Except(feeds.Select(f => f.Id)).ToList()) _articles.Remove(gone);
-            foreach (var feed in feeds.Where(f => f.Id == feedId || !_articles.ContainsKey(f.Id)))
+            foreach (var feed in feeds.Where(f => reloadAll || f.Id == feedId || !_articles.ContainsKey(f.Id)))
                 if (Read<List<Article>>(ArticlesPath(feed.Id)) is { } articles) _articles[feed.Id] = articles;
         }
 
@@ -169,9 +185,15 @@ public sealed class FeedLibrary
 
     private bool SaveArticles(string feedId) => Write(ArticlesPath(feedId), _articles[feedId]);
 
-    private static T? Read<T>(string path) where T : class
+    private T? Read<T>(string path) where T : class
     {
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) : null; }
+        try
+        {
+            if (!File.Exists(path)) return null;
+            var text = File.ReadAllText(path);
+            _seen[path] = text;
+            return JsonSerializer.Deserialize<T>(text);
+        }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
             // Keep the unreadable file aside instead of writing over it.
@@ -183,8 +205,10 @@ public sealed class FeedLibrary
 
     private bool Write<T>(string path, T value) => _locked && Try(() =>
     {
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(value));
+        var text = JsonSerializer.Serialize(value);
+        File.WriteAllText(path + ".tmp", text);
         File.Move(path + ".tmp", path, overwrite: true);
+        _seen[path] = text;
     });
 
     private bool Try(Action write)

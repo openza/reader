@@ -17,6 +17,8 @@ public sealed partial class MainWindow
     private static readonly FeedClient Client = new();
     private static Task? _refreshing;
     private static DateTimeOffset _lastRefresh;
+    // Another Reader window is often another process; its changes arrive as changed files.
+    private static FileSystemWatcher? _libraryWatcher;
     private static event Action? FeedsChanged;
     // Raised by the window that marked an article read, for the others.
     private static event Action<MainWindow>? ArticleRead;
@@ -74,6 +76,8 @@ public sealed partial class MainWindow
             Feeds.MaxHeight = Math.Min(300, e.NewSize.Height * 0.4);
             Recent.MaxHeight = Math.Min(260, e.NewSize.Height * 0.3);
         };
+        WatchLibrary();
+        Activated += (_, _) => ReloadLibrary();
         FeedsChanged += OnFeedsChanged;
         ArticleRead += OnArticleRead;
         _refreshTimer.Tick += async (_, _) => await RefreshFeedsAsync(sayProblems: false);
@@ -92,6 +96,40 @@ public sealed partial class MainWindow
     }
 
     private FeedRow? _pointedFeed;
+
+    private static void WatchLibrary()
+    {
+        if (_libraryWatcher is not null) return;
+        // A moment's wait, so a burst of writes is read once.
+        var reload = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        reload.Tick += (_, _) =>
+        {
+            reload.Stop();
+            ReloadLibrary();
+        };
+        void Later(object sender, FileSystemEventArgs e) => Dispatcher.UIThread.Post(() =>
+        {
+            reload.Stop();
+            reload.Start();
+        });
+        try
+        {
+            var folder = Path.Combine(Desktop.LibraryFolder, "Feeds");
+            Directory.CreateDirectory(folder);
+            _libraryWatcher = new FileSystemWatcher(folder, "*.json");
+            _libraryWatcher.Changed += Later;
+            _libraryWatcher.Created += Later;
+            _libraryWatcher.Renamed += (sender, e) => Later(sender, e);
+            _libraryWatcher.EnableRaisingEvents = true;
+        }
+        // Without a watcher the window still catches up when it is brought to the front.
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) { }
+    }
+
+    private static void ReloadLibrary()
+    {
+        if (Library.Reload()) FeedsChanged?.Invoke();
+    }
 
     private void OnFeedsChanged()
     {

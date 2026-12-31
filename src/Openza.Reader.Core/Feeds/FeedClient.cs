@@ -38,18 +38,37 @@ public sealed class FeedClient
         if (FeedParser.Parse(page.Bytes, page.Address, DateTimeOffset.Now) is { } direct)
             return new FoundFeed(page.Address, direct, page.ETag, page.LastModified);
 
-        var announced = Announced(page.Bytes, page.Address);
-        foreach (var candidate in announced.Concat(CommonPaths.Select(p => new Uri(page.Address, p))).Distinct().Take(8))
+        foreach (var candidate in Candidates(Announced(page.Bytes, page.Address).ToList(), page.Address))
         {
             Response? response;
             try { response = await GetAsync(candidate, null, null, cancel); }
             catch (FeedException) { continue; }
             if (response is null) continue;
-            if (FeedParser.Parse(response.Bytes, response.Address, DateTimeOffset.Now) is { } feed)
+            // A page's feed of its own comments is not what anyone means to follow.
+            if (FeedParser.Parse(response.Bytes, response.Address, DateTimeOffset.Now) is { } feed
+                && !feed.Title.StartsWith("Comments on", StringComparison.OrdinalIgnoreCase))
                 return new FoundFeed(response.Address, feed, response.ETag, response.LastModified);
         }
 
         throw new FeedException("No feed was found at this address.");
+    }
+
+    // A section such as example.com/blog comes before the site around it, which often announces only its own feed.
+    private static IEnumerable<Uri> Candidates(List<Uri> announced, Uri page)
+    {
+        var path = page.AbsolutePath.Trim('/');
+        var own = new List<Uri>();
+        if (path.Length > 0)
+        {
+            var folder = new Uri(page.GetLeftPart(UriPartial.Path).TrimEnd('/') + "/");
+            own.AddRange(announced.Where(a => a.Host == folder.Host
+                && a.AbsolutePath.StartsWith(folder.AbsolutePath, StringComparison.OrdinalIgnoreCase)));
+            // Only one level down: deeper addresses are usually single articles.
+            if (!path.Contains('/') && !path.Contains('.'))
+                own.AddRange(CommonPaths.Select(p => new Uri(folder, p.TrimStart('/'))));
+        }
+
+        return own.Concat(announced).Concat(CommonPaths.Select(p => new Uri(page, p))).Distinct().Take(16);
     }
 
     public async Task<FetchResult> FetchAsync(Feed feed, CancellationToken cancel = default)
@@ -97,6 +116,7 @@ public sealed class FeedClient
         {
             var type = link.GetAttribute("type")?.ToLowerInvariant();
             if (type is "application/rss+xml" or "application/atom+xml"
+                && link.GetAttribute("title")?.Contains("comments", StringComparison.OrdinalIgnoreCase) != true
                 && Uri.TryCreate(address, link.GetAttribute("href"), out var uri) && uri.Scheme is "http" or "https")
                 yield return uri;
         }

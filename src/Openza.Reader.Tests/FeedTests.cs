@@ -245,6 +245,41 @@ public sealed class FeedTests : IDisposable
         Assert.True(FullArticle.Wanted(Parse(atom).Articles[0]));
     }
 
+    [Fact]
+    public void SeesWhatAnotherProcessHasRead()
+    {
+        var first = new FeedLibrary(_folder);
+        var feed = first.Add(new FoundFeed(Address, Parse(Rss(Item("1"), Item("2"))), null, null));
+        var second = new FeedLibrary(_folder);
+        Assert.False(second.Reload());
+
+        first.MarkRead(feed.Id, [first.Articles(feed.Id)[0]]);
+
+        Assert.True(second.Reload());
+        Assert.Equal(1, second.Unread(feed.Id));
+        Assert.False(second.Reload());
+        Assert.False(first.Reload());
+    }
+
+    [Theory]
+    [InlineData("<link rel=\"alternate\" type=\"application/rss+xml\" href=\"/feed/\">")]
+    [InlineData("<link rel=\"alternate\" type=\"application/rss+xml\" href=\"/feed/\"><link rel=\"alternate\" type=\"application/rss+xml\" href=\"/dotnet/feed/\">")]
+    [InlineData("")]
+    public async Task PrefersASectionsOwnFeedToTheSites(string links)
+    {
+        var client = new FeedClient(new Site(uri => uri.AbsolutePath.TrimEnd('/') switch
+        {
+            "/dotnet" => $"<html><head>{links}</head></html>",
+            "/dotnet/feed" => Rss(Item("1")),
+            "/feed" => Rss(Item("2")),
+            _ => null
+        }));
+
+        var found = await client.FindAsync("devblogs.example/dotnet");
+
+        Assert.Equal("/dotnet/feed", found.Address.AbsolutePath.TrimEnd('/'));
+    }
+
     private sealed class Site(Func<Uri, string?> page) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
