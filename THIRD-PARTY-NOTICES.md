@@ -16,6 +16,8 @@ Openza Reader depends on third-party packages and platform components. This file
 | Avalonia.Fonts.Inter | 12.2.2 | MIT (Inter font: OFL-1.1) | Bundled application font |
 | Avalonia.Themes.Fluent2 | 12.2.2 | MIT | Control theme |
 | FluentIcons.Avalonia | 2.1.345 | MIT | Icons |
+| HtmlSanitizer | 11.0.113 | MIT | Cleaning feed articles |
+| AngleSharp (used by HtmlSanitizer) | see package | MIT | HTML parsing |
 
 ## Test Dependencies
 

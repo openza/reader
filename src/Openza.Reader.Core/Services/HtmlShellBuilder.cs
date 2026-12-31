@@ -19,14 +19,13 @@ public sealed class HtmlShellBuilder
 
     public string Build(MarkdownRenderResult result, string documentName, string readerTheme, bool allowRemoteImages,
         string? appScript = null,
-        string? appStyle = null, string? pageNote = null)
+        string? appStyle = null, string? pageNote = null, bool localImages = true)
     {
         var note = pageNote is null ? "" : $"<p class=\"openza-note\">{WebUtility.HtmlEncode(pageNote)}</p>";
         var title = WebUtility.HtmlEncode(result.Title ?? documentName);
         var theme = WebUtility.HtmlEncode(readerTheme);
-        var imgSrc = allowRemoteImages
-            ? "file: http: https: data:"
-            : "file: data:";
+        // A web article may never show a file from this computer.
+        var imgSrc = (localImages ? "file: " : "") + (allowRemoteImages ? "http: https: data:" : "data:");
         // Only the app's own script runs; nothing written into a document can.
         var nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         return $$"""

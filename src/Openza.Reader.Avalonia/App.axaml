@@ -22,6 +22,7 @@
                     <SolidColorBrush x:Key="OpenzaMenuBorderBrush" Color="#E2E8F0" />
                     <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#475569" />
                     <SolidColorBrush x:Key="OpenzaHoverBrush" Color="#F0F3F6" />
+                    <SolidColorBrush x:Key="OpenzaListSelectedBrush" Color="#E6EBF1" />
                     <SolidColorBrush x:Key="OpenzaSidebarBrush" Color="#1E293B" />
                     <SolidColorBrush x:Key="OpenzaSidebarHoverBrush" Color="#293649" />
                     <SolidColorBrush x:Key="OpenzaSidebarLineBrush" Color="#36445A" />
@@ -41,11 +42,23 @@
                     <SolidColorBrush x:Key="OpenzaMenuBorderBrush" Color="#33425A" />
                     <SolidColorBrush x:Key="OpenzaSecondaryBrush" Color="#94A3B8" />
                     <SolidColorBrush x:Key="OpenzaHoverBrush" Color="#172033" />
+                    <SolidColorBrush x:Key="OpenzaListSelectedBrush" Color="#2B374B" />
                     <SolidColorBrush x:Key="OpenzaSidebarBrush" Color="#0B1019" />
                     <SolidColorBrush x:Key="OpenzaSidebarHoverBrush" Color="#172033" />
                     <SolidColorBrush x:Key="OpenzaSidebarLineBrush" Color="#1F2A3C" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+
+            <!-- An article line draws its own background, so the day above it is never part of the selection. -->
+            <ControlTheme x:Key="OpenzaArticleRow" TargetType="ListBoxItem">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" Content="{TemplateBinding Content}" />
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
 
             <!-- Rows fill the width with no mark beside the chosen one. -->
             <ControlTheme x:Key="OpenzaSideRow" TargetType="ListBoxItem">
@@ -135,6 +148,28 @@
         <Style Selector="Button.choice">
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="Foreground" Value="{DynamicResource OpenzaTextBrush}" />
+        </Style>
+
+        <Style Selector="Border.article">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.article">
+            <Setter Property="Background" Value="{DynamicResource OpenzaHoverBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.article">
+            <Setter Property="Background" Value="{DynamicResource OpenzaListSelectedBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem:focus-visible Border.article">
+            <Setter Property="BorderBrush" Value="{DynamicResource OpenzaSecondaryBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <Style Selector="TextBlock.article-title">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.article-title.read">
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{DynamicResource OpenzaSecondaryBrush}" />
         </Style>
 
         <Style Selector="TextBlock.secondary">

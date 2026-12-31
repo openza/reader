@@ -8,7 +8,7 @@
         WindowState="Maximized"
         Background="{DynamicResource OpenzaSurfaceBrush}"
         Foreground="{DynamicResource OpenzaTextBrush}">
-    <Grid ColumnDefinitions="Auto,*">
+    <Grid ColumnDefinitions="Auto,Auto,*">
         <Border x:Name="Sidebar" Width="240" Background="{DynamicResource OpenzaSidebarBrush}" Padding="10,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Bottom" Spacing="2">
@@ -26,10 +26,43 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <!-- Contents takes the room; recent files keep their place under it. -->
-                <Grid RowDefinitions="Auto,*,Auto,Auto">
-                    <TextBlock x:Name="ContentsLabel" Classes="side-label" Text="Contents" />
-                    <ListBox x:Name="Contents" Grid.Row="1" Background="Transparent" ItemContainerTheme="{StaticResource OpenzaSideRow}"
+                <!-- Feeds, then contents when a file with headings is open, then recent files. -->
+                <Grid x:Name="SideLists" RowDefinitions="Auto,Auto,*,Auto,Auto,0">
+                    <StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="side-label" Text="Feeds" />
+                            <Button x:Name="AddFeedSmall" Grid.Column="1" Classes="side" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                    Padding="8,2" ToolTip.Tip="Add feed" AutomationProperties.Name="Add feed">
+                                <ic:SymbolIcon Symbol="Add" FontSize="16" />
+                            </Button>
+                        </Grid>
+                        <Button x:Name="AddFeedButton" Classes="side">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ic:SymbolIcon Symbol="Add" FontSize="16" />
+                                <TextBlock Text="Add feed" />
+                            </StackPanel>
+                        </Button>
+                        <ListBox x:Name="Feeds" MaxHeight="300" Background="Transparent" ItemContainerTheme="{StaticResource OpenzaSideRow}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Background="Transparent">
+                                        <Panel Width="16" Height="16">
+                                            <ic:SymbolIcon Symbol="MailInbox" FontSize="16" IsVisible="{Binding IsAll}" />
+                                            <Border CornerRadius="4" Background="{Binding Colour}" IsVisible="{Binding IsFeed}">
+                                                <TextBlock Text="{Binding Letter}" Foreground="White" FontSize="10" FontWeight="Bold"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </Panel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Count}" FontSize="12" Opacity="0.75" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                    <TextBlock x:Name="ContentsLabel" Grid.Row="1" Classes="side-label" Text="Contents" />
+                    <ListBox x:Name="Contents" Grid.Row="2" Background="Transparent" ItemContainerTheme="{StaticResource OpenzaSideRow}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -37,8 +70,8 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBlock x:Name="RecentLabel" Grid.Row="2" Classes="side-label" Text="Recent files" />
-                    <ListBox x:Name="Recent" Grid.Row="3" MaxHeight="260" Background="Transparent" ItemContainerTheme="{StaticResource OpenzaSideRow}"
+                    <TextBlock x:Name="RecentLabel" Grid.Row="3" Classes="side-label" Text="Files" />
+                    <ListBox x:Name="Recent" Grid.Row="4" MaxHeight="260" Background="Transparent" ItemContainerTheme="{StaticResource OpenzaSideRow}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -53,7 +86,56 @@
             </DockPanel>
         </Border>
 
-        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*">
+        <Border x:Name="ListPane" Grid.Column="1" Width="340" IsVisible="False" BorderThickness="0,0,1,0"
+                BorderBrush="{DynamicResource OpenzaSeparatorBrush}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="10,8,10,4" ColumnSpacing="2">
+                    <Button x:Name="ListSidebarButton" Classes="quiet" ToolTip.Tip="Show or hide the sidebar (Ctrl+B)"
+                            AutomationProperties.Name="Show or hide the sidebar">
+                        <ic:SymbolIcon Symbol="PanelLeft" FontSize="18" />
+                    </Button>
+                    <TextBlock x:Name="ListTitle" Grid.Column="1" FontSize="15" FontWeight="SemiBold" Margin="8,0" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="MarkReadButton" Grid.Column="2" Classes="quiet" ToolTip.Tip="Mark all as read"
+                            AutomationProperties.Name="Mark all as read">
+                        <ic:SymbolIcon Symbol="Checkmark" FontSize="18" />
+                    </Button>
+                    <Button x:Name="RefreshButton" Grid.Column="3" Classes="quiet" ToolTip.Tip="Check for new articles"
+                            AutomationProperties.Name="Check for new articles">
+                        <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="18" />
+                    </Button>
+                </Grid>
+                <Panel>
+                    <TextBlock x:Name="ListEmpty" Classes="secondary" IsVisible="False" HorizontalAlignment="Center" Margin="16,40" />
+                    <ListBox x:Name="Articles" Background="Transparent" ItemContainerTheme="{StaticResource OpenzaArticleRow}" Padding="8,0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Classes="secondary" Text="{Binding Day}" IsVisible="{Binding HasDay}" FontSize="12" Margin="10,10,10,4" />
+                                    <Border Classes="article" CornerRadius="8" Padding="6,8,10,9">
+                                        <Grid ColumnDefinitions="16,*" RowDefinitions="Auto,Auto,Auto">
+                                            <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <TextBlock Classes="secondary" Text="{Binding Source}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Time}" FontSize="12" />
+                                            </Grid>
+                                            <Ellipse Grid.Row="1" Width="7" Height="7" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,9,0,0"
+                                                     Fill="#2563EB" IsVisible="{Binding Unread}" />
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="article-title" Classes.read="{Binding Read}" Text="{Binding Title}"
+                                                       TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Margin="0,3" />
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Classes="secondary" Text="{Binding Summary}" FontSize="13"
+                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*">
             <!-- The buttons are made from the command list in MainWindow.Commands.cs. -->
             <Grid x:Name="Header" ColumnDefinitions="Auto,*,Auto" Margin="10,8,10,4">
                 <StackPanel x:Name="LeftCommands" Orientation="Horizontal" Spacing="2" />
@@ -105,6 +187,8 @@
                     <NativeWebView x:Name="Web" Grid.Column="2" />
                 </Grid>
                 <views:ReaderEmptyView x:Name="Empty" />
+                <TextBlock x:Name="ChooseArticle" Classes="secondary" Text="Choose an article" IsVisible="False"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <ScrollViewer x:Name="Page" IsVisible="False">
                     <ContentControl x:Name="PageContent" Margin="40,8,40,40" MaxWidth="860" HorizontalAlignment="Stretch" />
                 </ScrollViewer>

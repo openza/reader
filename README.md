@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/openza/reader/actions/workflows/ci.yml/badge.svg)](https://github.com/openza/reader/actions/workflows/ci.yml)
 
-Openza Reader is a read-only Markdown reader built with Avalonia, with a portable rendering and security core. It draws the reading page with WebView2 on Windows and the system WebKitGTK on Linux.
+Openza Reader is a read-only reader for Markdown files and RSS/Atom feeds, built with Avalonia, with a portable rendering and security core. It draws the reading page with WebView2 on Windows and the system WebKitGTK on Linux.
 
 > Status: Openza Reader is live on the Microsoft Store. Developers can also build and run it from source.
 
@@ -28,6 +28,7 @@ Next Store update: `1.2.0` ([release notes](docs/release-notes/v1.2.0.md)).
 - Search with an explicit toolbar button backed by WebView2's native Find API
 - Switch between Preview, Raw, and Side by side read-only view modes
 - Choose reader theme, remote image policy, and default view mode in Settings
+- Follow websites through their RSS or Atom feeds: article list, unread marks and reading, kept on this computer
 - Open recent files from the empty state
 - Change text size, copy selected text, reload, and open the current file with an installed Markdown editor through Windows
 - Auto reload changed files with debounce

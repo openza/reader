@@ -9,5 +9,7 @@ public sealed record AppCommand(string Title, Symbol Icon, Place Place, Func<Tas
 {
     public string? Gesture { get; init; }
     public bool NeedsDocument { get; init; }
+    public bool FileOnly { get; init; }
+    public bool ArticleOnly { get; init; }
     public bool LineBefore { get; init; }
 }

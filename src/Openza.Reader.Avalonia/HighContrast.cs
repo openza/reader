@@ -71,6 +71,8 @@ internal static class HighContrast
             "OpenzaSidebarLineBrush");
         // The chosen row and the keyboard focus use the system's highlight colours.
         Brushes(colors.Highlight, "OpenzaSidebarSelectedBrush", "OpenzaSidebarFocusBrush");
+        // The chosen article keeps its text colour, so it is marked by an outline-like darker background only.
+        Brushes(colors.Background, "OpenzaListSelectedBrush");
         Brushes(colors.HighlightText, "OpenzaSidebarSelectedTextBrush");
         Brushes(colors.Highlight, "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed");
         Brushes(colors.HighlightText, "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed");
