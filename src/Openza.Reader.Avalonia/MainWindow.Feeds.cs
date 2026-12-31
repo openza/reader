@@ -240,7 +240,11 @@ public sealed partial class MainWindow
                 : WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(article.Html, "<[^>]+>", " ")));
             var note = $"{row.Source} · {Day(article.Published)} {row.Time}";
             if (words > 100) note += $" · {DocumentStatsCalculator.EstimateReadMinutes(words)} min read";
-            var body = $"<h1>{WebUtility.HtmlEncode(article.Title)}</h1>\n{article.Html}";
+            // Some feeds give only headlines.
+            var text = article.Html.Length > 0 || article.Link.Length == 0
+                ? article.Html
+                : $"<p><a href=\"{WebUtility.HtmlEncode(article.Link)}\">Read it on the website</a></p>";
+            var body = $"<h1>{WebUtility.HtmlEncode(article.Title)}</h1>\n{text}";
             var html = _shell.Build(new MarkdownRenderResult(body, [], article.Title, new DocumentStats(words, 0, 0)),
                 article.Title, PageTheme(), _preferences.AllowRemoteImages, PageScript, PageStyle, note, localImages: false);
             var uri = await _pages.WriteAsync("article:" + row.FeedId + article.Id, html);

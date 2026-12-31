@@ -30,6 +30,7 @@ public sealed class ArticleRow(Openza.Reader.Feeds.Article article, string feedI
     public string Time => article.Published.ToLocalTime().ToString("t");
     public string Title => article.Title;
     public string Summary => article.Summary;
+    public bool HasSummary => article.Summary.Length > 0;
     public bool Unread => !article.Read;
     public bool Read => article.Read;
 

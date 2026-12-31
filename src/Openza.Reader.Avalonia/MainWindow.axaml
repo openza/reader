@@ -123,7 +123,7 @@
                                                      Fill="#2563EB" IsVisible="{Binding Unread}" />
                                             <TextBlock Grid.Row="1" Grid.Column="1" Classes="article-title" Classes.read="{Binding Read}" Text="{Binding Title}"
                                                        TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Margin="0,3" />
-                                            <TextBlock Grid.Row="2" Grid.Column="1" Classes="secondary" Text="{Binding Summary}" FontSize="13"
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Classes="secondary" Text="{Binding Summary}" IsVisible="{Binding HasSummary}" FontSize="13"
                                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                         </Grid>
                                     </Border>
