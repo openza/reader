@@ -67,6 +67,8 @@ public sealed class FeedLibrary
             if (merged.TryGetValue(article.Id, out var old))
             {
                 article.Read = old.Read;
+                // Kept while the feed says the same; a changed article is fetched again.
+                if (old.Html == article.Html) article.FullHtml = old.FullHtml;
                 // A feed without dates would otherwise move everything to the top on each visit.
                 if (old.Published < article.Published) article.Published = old.Published;
             }
@@ -77,6 +79,13 @@ public sealed class FeedLibrary
         (feed.Title, feed.ETag, feed.LastModified) = (result.Feed.Title, result.ETag, result.LastModified);
         SaveArticles(feedId);
         SaveList();
+    }
+
+    public void SetFullText(string feedId, string articleId, string html)
+    {
+        if (Articles(feedId).FirstOrDefault(a => a.Id == articleId) is not { } article) return;
+        article.FullHtml = html;
+        SaveArticles(feedId);
     }
 
     public void MarkRead(string feedId, IEnumerable<Article> articles)

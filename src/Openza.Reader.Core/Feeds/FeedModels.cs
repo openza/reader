@@ -20,6 +20,8 @@ public sealed class Article
     public string Summary { get; set; } = "";
     /// <summary>Already cleaned: nothing here can run or reach a local file.</summary>
     public string Html { get; set; } = "";
+    /// <summary>The whole article as read from its website, cleaned the same way. Null until fetched.</summary>
+    public string? FullHtml { get; set; }
     public bool Read { get; set; }
 }
 

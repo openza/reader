@@ -28,7 +28,7 @@ Next Store update: `1.2.0` ([release notes](docs/release-notes/v1.2.0.md)).
 - Search with an explicit toolbar button backed by WebView2's native Find API
 - Switch between Preview, Raw, and Side by side read-only view modes
 - Choose reader theme, remote image policy, and default view mode in Settings
-- Follow websites through their RSS or Atom feeds: article list, unread marks and reading, kept on this computer
+- Follow websites through their RSS or Atom feeds: article list, unread marks and reading, kept on this computer; summary-only articles are read from their web page
 - Open recent files from the empty state
 - Change text size, copy selected text, reload, and open the current file with an installed Markdown editor through Windows
 - Auto reload changed files with debounce

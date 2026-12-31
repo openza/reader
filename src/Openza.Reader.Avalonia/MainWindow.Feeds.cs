@@ -27,6 +27,8 @@ public sealed partial class MainWindow
     private ArticleRow? _article;
     // Unread articles opened since the list was chosen stay in it, so it does not jump under the pointer.
     private readonly HashSet<string> _keptInUnread = [];
+    // Pages asked for and, when they gave nothing, not asked again until the app is restarted.
+    private readonly HashSet<string> _fetching = [], _unreadable = [];
     private readonly DispatcherTimer _refreshTimer = new() { Interval = RefreshEvery };
 
     private void SetUpFeeds()
@@ -224,7 +226,29 @@ public sealed partial class MainWindow
             row.Refresh();
             RefreshFeeds();
         }
+        var fetch = FetchFullArticleAsync(row);
         await RenderArticleAsync(keepScroll: false);
+        await fetch;
+    }
+
+    // Asked for only when an article is opened, so no site is visited for what nobody reads.
+    private async Task FetchFullArticleAsync(ArticleRow row)
+    {
+        var key = row.FeedId + row.Article.Id;
+        if (!FullArticle.Wanted(row.Article) || _unreadable.Contains(key) || !_fetching.Add(key)) return;
+        string? full = null;
+        try { full = await Task.Run(() => Client.FetchArticleAsync(row.Article)); }
+        // A page Reader cannot make sense of leaves the feed's own text on screen.
+        catch (Exception) { }
+        _fetching.Remove(key);
+        if (full is null) _unreadable.Add(key);
+        else Library.SetFullText(row.FeedId, row.Article.Id, full);
+        if (_article is { } shown && shown.FeedId + shown.Article.Id == key)
+        {
+            // The row may still hold the article as it was before a refresh.
+            if (full is not null) shown.Article.FullHtml = full;
+            await RenderArticleAsync(keepScroll: true);
+        }
     }
 
     private async Task RenderArticleAsync(bool keepScroll)
@@ -235,16 +259,17 @@ public sealed partial class MainWindow
         try
         {
             var scroll = keepScroll ? await ReadScrollAsync() : null;
-            var words = DocumentStatsCalculator.CountWords(article.Summary.Length < 200
-                ? article.Summary
-                : WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(article.Html, "<[^>]+>", " ")));
+            var content = article.FullHtml ?? article.Html;
+            var words = DocumentStatsCalculator.CountWords(WebUtility.HtmlDecode(
+                System.Text.RegularExpressions.Regex.Replace(content, "<[^>]+>", " ")));
             var note = $"{row.Source} · {Day(article.Published)} {row.Time}";
             if (words > 100) note += $" · {DocumentStatsCalculator.EstimateReadMinutes(words)} min read";
-            // Some feeds give only headlines.
-            var text = article.Html.Length > 0 || article.Link.Length == 0
-                ? article.Html
-                : $"<p><a href=\"{WebUtility.HtmlEncode(article.Link)}\">Read it on the website</a></p>";
-            var body = $"<h1>{WebUtility.HtmlEncode(article.Title)}</h1>\n{text}";
+            var loading = _fetching.Contains(row.FeedId + article.Id);
+            if (loading) note += " · Loading the full article…";
+            // A summary or headline that could not be filled out points to the website.
+            if (!loading && article.Link.Length > 0 && article.FullHtml is null && FullArticle.Wanted(article))
+                content += $"<p><a href=\"{WebUtility.HtmlEncode(article.Link)}\">Read it on the website</a></p>";
+            var body = $"<h1>{WebUtility.HtmlEncode(article.Title)}</h1>\n{content}";
             var html = _shell.Build(new MarkdownRenderResult(body, [], article.Title, new DocumentStats(words, 0, 0)),
                 article.Title, PageTheme(), _preferences.AllowRemoteImages, PageScript, PageStyle, note, localImages: false);
             var uri = await _pages.WriteAsync("article:" + row.FeedId + article.Id, html);

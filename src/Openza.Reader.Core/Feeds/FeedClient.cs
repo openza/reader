@@ -19,7 +19,8 @@ public sealed class FeedClient
 
     public FeedClient(HttpMessageHandler? handler = null)
     {
-        _http = new HttpClient(handler ?? new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All })
+        // No cookies: a site learns nothing from one visit about the next.
+        _http = new HttpClient(handler ?? new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All, UseCookies = false })
         {
             Timeout = TimeSpan.FromSeconds(20),
             MaxResponseContentBufferSize = 8 * 1024 * 1024
@@ -59,6 +60,22 @@ public sealed class FeedClient
         var parsed = FeedParser.Parse(response.Bytes, response.Address, DateTimeOffset.Now)
             ?? throw new FeedException("The address no longer gives a feed.");
         return new FetchResult(parsed, response.ETag, response.LastModified);
+    }
+
+    /// <summary>Reads an article from its web page. Null when the page cannot be read that way.</summary>
+    public async Task<string?> FetchArticleAsync(Article article, CancellationToken cancel = default)
+    {
+        if (!Uri.TryCreate(article.Link, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return null;
+        try
+        {
+            using var response = await _http.GetAsync(uri, cancel);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType is not ("text/html" or "application/xhtml+xml"))
+                return null;
+            using var page = await response.Content.ReadAsStreamAsync(cancel);
+            return FullArticle.Extract(page, response.RequestMessage?.RequestUri ?? uri, article);
+        }
+        catch (HttpRequestException) { return null; }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { return null; }
     }
 
     /// <summary>Adds https:// when the scheme is left out. Null for anything but a web address.</summary>

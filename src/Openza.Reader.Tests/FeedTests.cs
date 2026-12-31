@@ -148,6 +148,49 @@ public sealed class FeedTests : IDisposable
         Assert.Empty(new FeedLibrary(_folder).Feeds);
     }
 
+    private static string Page(string body) =>
+        $"<!doctype html><html><head><title>Title 1</title></head><body><nav><a href=\"/\">Home</a></nav><article><h1>Title 1</h1>{body}</article></body></html>";
+
+    private static string Paragraphs => string.Concat(Enumerable.Repeat(
+        "<p>This is a long paragraph of the article, with enough words, commas, and sentences to be read as text.</p>", 12));
+
+    [Fact]
+    public void FillsOutASummaryFromTheArticlesPageAndCleansIt()
+    {
+        var article = Parse(Rss(Item("1", "Summary"))).Articles[0];
+        var page = Page(Paragraphs + "<script>x()</script><img src=\"file:///etc/passwd\" onerror=\"x()\">");
+        Assert.True(FullArticle.Wanted(article));
+
+        var html = FullArticle.Extract(new MemoryStream(Encoding.UTF8.GetBytes(page)), new Uri(article.Link), article);
+
+        Assert.Contains("long paragraph", html);
+        foreach (var bad in new[] { "<script", "file:", "onerror", "<h1" })
+            Assert.DoesNotContain(bad, html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void KeepsTheFeedsTextWhenThePageHasNoArticle()
+    {
+        var article = Parse(Rss(Item("1", "Summary"))).Articles[0];
+
+        Assert.Null(FullArticle.Extract(new MemoryStream("<html><body><p>Sign in</p></body></html>"u8.ToArray()),
+            new Uri(article.Link), article));
+    }
+
+    [Fact]
+    public void KeepsAFetchedArticleUntilTheFeedChangesIt()
+    {
+        var library = new FeedLibrary(_folder);
+        var feed = library.Add(new FoundFeed(Address, Parse(Rss(Item("1"))), null, null));
+        library.SetFullText(feed.Id, "1", "<p>Whole</p>");
+
+        library.Update(feed.Id, new FetchResult(Parse(Rss(Item("1"))), null, null));
+        Assert.Equal("<p>Whole</p>", new FeedLibrary(_folder).Articles(feed.Id)[0].FullHtml);
+
+        library.Update(feed.Id, new FetchResult(Parse(Rss(Item("1", "Changed"))), null, null));
+        Assert.Null(library.Articles(feed.Id)[0].FullHtml);
+    }
+
     private sealed class Site(Func<Uri, string?> page) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

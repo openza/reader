@@ -96,7 +96,7 @@ public static partial class FeedParser
         return (string?)element.Attribute("type") == "text" ? WebUtility.HtmlEncode(element.Value) : element.Value;
     }
 
-    private static HtmlSanitizer Cleaner()
+    internal static HtmlSanitizer Cleaner()
     {
         var cleaner = new HtmlSanitizer();
         foreach (var tag in new[] { "form", "input", "button", "select", "textarea", "style" }) cleaner.AllowedTags.Remove(tag);
@@ -123,7 +123,7 @@ public static partial class FeedParser
             ? uri
             : null;
 
-    private static string Text(string html) =>
+    internal static string Text(string html) =>
         html.Length == 0 ? "" : Spaces().Replace(new HtmlParser().ParseDocument(
             BlockEnd().Replace(html, "$0 ")).Body?.TextContent ?? "", " ").Trim();
 

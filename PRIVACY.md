@@ -12,7 +12,7 @@ The app opens Markdown files selected by the user, renders them locally, and sto
 
 Markdown documents may reference remote images or links. If a document contains a remote image URL, WebView2 may request that image from the remote server so the document can render as authored. External web links open in the user's default browser.
 
-If you add a feed, Openza Reader contacts that website to find the feed, and again when the app is open, about every 30 minutes, to look for new articles. Pictures in an article are requested from their servers, unless remote images are blocked in Settings. The feed list, articles and read marks are kept on this computer only.
+If you add a feed, Openza Reader contacts that website to find the feed, and again when the app is open, about every 30 minutes, to look for new articles. When you open an article for which the feed sends only a headline or summary, Openza Reader requests the article's web page, without cookies, to show the whole text. Pictures in an article are requested from their servers, unless remote images are blocked in Settings. The feed list, articles and read marks are kept on this computer only.
 
 Openza Reader does not send Markdown file contents to Openza services.
 
