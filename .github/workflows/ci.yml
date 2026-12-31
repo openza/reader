@@ -1,4 +1,4 @@
-# Throwaway: installs Reader from the Snap Store edge channel. This branch is never merged.
+# Throwaway: installs Reader from the Snap Store stable channel. This branch is never merged.
 name: Verify live packages
 on:
   push:
@@ -9,11 +9,11 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Install from edge and open a file
+      - name: Install from stable and open a file
         run: |
           sudo apt-get update -qq
           sudo apt-get install -yqq xvfb xauth x11-utils imagemagick >/dev/null
-          sudo snap install openza-reader --edge 2>&1 | tee /tmp/i.log
+          sudo snap install openza-reader 2>&1 | tee /tmp/i.log
           snap list openza-reader | tee -a /tmp/i.log
           snap connections openza-reader | tee -a /tmp/i.log
           printf '# Openza Reader from the Snap Store\n\nSome **bold** text.\n\n- one\n- two\n\n## Second heading\n' > "$HOME/sample.md"
