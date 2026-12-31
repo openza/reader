@@ -62,6 +62,18 @@ internal static class Desktop
         }
     }
 
+    /// <summary>Where feeds and their articles are kept. Not the cache: they must last.</summary>
+    public static string LibraryFolder
+    {
+        get
+        {
+#if WINDOWS
+            if (IsPackaged) return Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+#endif
+            return DataFolder;
+        }
+    }
+
     public static string Version
     {
         get

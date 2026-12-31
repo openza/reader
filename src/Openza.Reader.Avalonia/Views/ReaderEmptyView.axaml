@@ -4,8 +4,11 @@
     <ScrollViewer>
         <StackPanel Margin="40,80,40,40" Width="420" Spacing="12">
             <TextBlock Text="Openza Reader" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" />
-            <TextBlock Classes="secondary" Text="Open a Markdown file, or drop one on this window." TextAlignment="Center" />
-            <Button x:Name="OpenButton" Classes="accent" Content="Open file" HorizontalAlignment="Center" Padding="22,8" Margin="0,8,0,0" />
+            <TextBlock Classes="secondary" Text="Open a Markdown file, or follow a website." TextAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,8,0,0">
+                <Button x:Name="OpenButton" Classes="accent" Content="Open file" Padding="22,8" />
+                <Button x:Name="FeedButton" Content="Add feed" Padding="22,8" />
+            </StackPanel>
             <Grid x:Name="RecentHeader" ColumnDefinitions="*,Auto" Margin="16,24,8,0">
                 <TextBlock Text="Recent files" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <Button x:Name="ClearButton" Grid.Column="1" Classes="quiet" Content="Clear" />

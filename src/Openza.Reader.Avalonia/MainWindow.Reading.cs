@@ -16,6 +16,8 @@ public sealed partial class MainWindow
     private readonly TextBlock _textSize = new() { Width = 48, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly List<(Func<bool> IsChosen, SymbolIcon Tick)> _choices = [];
 
+    private readonly List<Control> _viewChoices = [];
+
     private Button ReadingButton()
     {
         var button = BarButton("Text, theme and view", Symbol.TextFont);
@@ -50,12 +52,18 @@ public sealed partial class MainWindow
                     await ReloadAsync();
                 }));
 
-        panel.Children.Add(Line());
+        var viewLine = Line();
+        panel.Children.Add(viewLine);
+        _viewChoices.Add(viewLine);
         foreach (var (title, mode) in new[]
                  {
                      ("Preview", ReaderViewMode.Preview), ("Raw Markdown", ReaderViewMode.Raw), ("Side by side", ReaderViewMode.SideBySide)
                  })
-            panel.Children.Add(Choice(title, () => _view == mode, () => Do(() => SetView(mode))));
+        {
+            var choice = Choice(title, () => _view == mode, () => Do(() => SetView(mode)));
+            panel.Children.Add(choice);
+            _viewChoices.Add(choice);
+        }
 
         panel.Children.Add(Line());
         panel.Children.Add(Choice("Focus reading (F11)", () => false, () => Do(() =>
@@ -65,7 +73,11 @@ public sealed partial class MainWindow
         })));
 
         flyout.Content = panel;
-        flyout.Opening += (_, _) => UpdateReadingPanel();
+        flyout.Opening += (_, _) =>
+        {
+            foreach (var choice in _viewChoices) choice.IsVisible = _feed is null;
+            UpdateReadingPanel();
+        };
         button.Flyout = flyout;
         return button;
     }
@@ -79,7 +91,7 @@ public sealed partial class MainWindow
         foreach (var (key, colour) in new[]
                  {
                      ("OpenzaSurfaceBrush", "#F4ECD8"), ("OpenzaTextBrush", "#4B3526"), ("OpenzaSecondaryBrush", "#7A6554"),
-                     ("OpenzaHoverBrush", "#EADCC3"), ("OpenzaBorderBrush", "#D9C7A8"), ("OpenzaSeparatorBrush", "#D9C7A8"),
+                     ("OpenzaHoverBrush", "#EADCC3"), ("OpenzaListSelectedBrush", "#E7D7B8"), ("OpenzaBorderBrush", "#D9C7A8"), ("OpenzaSeparatorBrush", "#D9C7A8"),
                      ("OpenzaMenuBrush", "#FBF5E6"), ("OpenzaMenuBorderBrush", "#D9C7A8")
                  })
         {

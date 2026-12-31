@@ -140,6 +140,7 @@ public sealed partial class MainWindow : Window
             if ((files.FirstOrDefault(f => IsMarkdown(f) && File.Exists(f)) ?? files.FirstOrDefault(IsMarkdown)) is { } first) await OpenFileAsync(Path.GetFullPath(first));
         };
 
+        SetUpFeeds();
         RefreshRecent();
         ShowDocument();
     }
@@ -213,11 +214,16 @@ public sealed partial class MainWindow : Window
         }
 
         MessageBar.IsVisible = false;
+        var request = ++_openRequest;
         await CloseFindAsync();
+        if (request != _openRequest) return;
+        var (feed, article) = (_feed, _article);
+        LeaveFeeds();
         _file = path;
         _view = _preferences.ViewMode;
         ClosePage();
         var shown = await RenderAsync(keepScroll: false);
+        if (shown == false && feed is not null) await ReturnToFeedsAsync(feed, article);
         // False or null: it could not be read, or something newer took over and finishes the job.
         if (shown != true || _file != path) return;
         _store.AddRecentFile(path);
@@ -293,11 +299,19 @@ public sealed partial class MainWindow : Window
     private void ShowDocument()
     {
         var page = Page.IsVisible;
-        var open = _file is not null && !page;
-        if (open) DocumentName.Text = Path.GetFileName(_file);
+        var feeds = _feed is not null;
+        var open = (feeds ? _article is not null : _file is not null) && !page;
+        if (feeds && !page) DocumentName.Text = "";
+        else if (open) DocumentName.Text = Path.GetFileName(_file);
         DocumentHost.IsVisible = open;
-        Empty.IsVisible = _file is null && !page;
-        if (_file is null && !page)
+        Empty.IsVisible = !feeds && _file is null && !page;
+        ChooseArticle.IsVisible = feeds && _article is null && !page;
+        ListPane.IsVisible = feeds && !page && !_focus;
+        // The list has its own sidebar button.
+        LeftCommands.IsVisible = !ListPane.IsVisible;
+        // Remembering the view is for files; an article is always the page.
+        var view = feeds ? ReaderViewMode.Preview : _view;
+        if (!feeds && _file is null && !page)
         {
             DocumentName.Text = "";
             Title = "Openza Reader";
@@ -305,10 +319,10 @@ public sealed partial class MainWindow : Window
 
         // The word count sits above the text on the page; the raw view has no page, so it goes in the bar.
         Stats.Text = _stats;
-        Stats.IsVisible = open && _view == ReaderViewMode.Raw;
+        Stats.IsVisible = open && view == ReaderViewMode.Raw;
 
-        var raw = _view is ReaderViewMode.Raw or ReaderViewMode.SideBySide;
-        var preview = _view is ReaderViewMode.Preview or ReaderViewMode.SideBySide;
+        var raw = view is ReaderViewMode.Raw or ReaderViewMode.SideBySide;
+        var preview = view is ReaderViewMode.Preview or ReaderViewMode.SideBySide;
         RawText.IsVisible = raw;
         Web.IsVisible = open && preview;
         Splitter.IsVisible = raw && preview;
@@ -316,6 +330,8 @@ public sealed partial class MainWindow : Window
         DocumentHost.ColumnDefinitions[2].Width = preview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         UpdateCommandBar();
         ContentsLabel.IsVisible = Contents.IsVisible = open && preview && Contents.ItemCount > 0;
+        SideLists.RowDefinitions[2].Height = Contents.IsVisible ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        SideLists.RowDefinitions[5].Height = Contents.IsVisible ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         if (!open || !preview) FindBar.IsVisible = false;
         UpdateSidebar();
     }
@@ -325,7 +341,9 @@ public sealed partial class MainWindow : Window
         // A narrow window gives the room to the text unless the sidebar is asked for.
         // Until the sidebar button is first used, it opens by itself for a file with headings,
         // as the first Store version did. After that it stays as it was left.
-        var wanted = _sidebarChoice ?? (DocumentHost.IsVisible && _view != ReaderViewMode.Raw && Contents.ItemCount > 0);
+        // Feeds live in it, so it is also open on the start screen and beside them.
+        var wanted = _sidebarChoice ?? (_feed is not null || _file is null
+            || DocumentHost.IsVisible && _view != ReaderViewMode.Raw && Contents.ItemCount > 0);
         Sidebar.IsVisible = !_focus && wanted && (_sidebarForced || Bounds.Width == 0 || Bounds.Width >= SidebarBreakpoint);
     }
 
@@ -431,7 +449,8 @@ public sealed partial class MainWindow : Window
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             return;
         e.Cancel = true;
-        if (TryQueueLocalFile(uri)) return;
+        // Nothing in a web article may open a file on this computer.
+        if (_feed is null && TryQueueLocalFile(uri)) return;
 
         OpenOutside(uri);
     }
@@ -476,6 +495,7 @@ public sealed partial class MainWindow : Window
 
     private async Task ReloadAsync()
     {
+        if (_feed is not null) { await RenderArticleAsync(keepScroll: true); return; }
         if (_file is null) return;
         if (!File.Exists(_file)) { ShowMessage("The current file no longer exists."); return; }
         await RenderAsync(keepScroll: true);
@@ -513,7 +533,7 @@ public sealed partial class MainWindow : Window
     private void ShowFind()
     {
         if (!DocumentHost.IsVisible) return;
-        if (_view == ReaderViewMode.Raw) FindCount.Text = "";
+        if (_view == ReaderViewMode.Raw && _feed is null) FindCount.Text = "";
         FindBar.IsVisible = true;
         // On Windows the web view holds the keyboard until the window takes it back, and the box
         // cannot take the cursor until the bar has been laid out.
@@ -529,7 +549,7 @@ public sealed partial class MainWindow : Window
     {
         var query = FindBox.Text ?? "";
         if (query.Length == 0) return;
-        if (_view == ReaderViewMode.Raw)
+        if (_view == ReaderViewMode.Raw && _feed is null)
         {
             FindInRaw(query, step);
             return;
@@ -580,6 +600,8 @@ public sealed partial class MainWindow : Window
             WindowState = _stateBeforeFocus;
         }
 
+        ListPane.IsVisible = _feed is not null && !Page.IsVisible && !on;
+        LeftCommands.IsVisible = !ListPane.IsVisible;
         UpdateSidebar();
     }
 

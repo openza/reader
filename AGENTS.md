@@ -2,11 +2,12 @@
 
 Also follow the shared Openza guidance in `../AGENTS.md`. Keep this file limited to Reader-specific constraints and commands.
 
-Openza Reader is a Windows-first, read-only Markdown reader.
+Openza Reader is a Windows-first, read-only reader for Markdown files and RSS/Atom feeds.
 
 ## Product Constraints
 - Keep the app read-only. Do not add editing, sync, accounts, plugins, AI features, tabs, export, Mermaid, or math rendering in V1.
-- Treat Markdown files as untrusted input.
+- Treat Markdown files and feeds as untrusted input. Feed HTML is sanitized before it is stored, and an article page may not load local files.
+- Feeds and read marks stay on this computer.
 - Keep remote assets explicit and local app assets bundled; no CDN dependencies.
 - Follow the Openza Avalonia look (Fluent 2, flat, quiet) and system theme and High Contrast behavior.
 

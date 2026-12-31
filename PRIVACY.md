@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Openza Reader is a local Markdown reading app for Windows.
+Openza Reader is a local reading app for Markdown files and web feeds, on Windows and Linux.
 
 ## Data Collection
 
@@ -11,6 +11,8 @@ The app opens Markdown files selected by the user, renders them locally, and sto
 ## Network Access
 
 Markdown documents may reference remote images or links. If a document contains a remote image URL, WebView2 may request that image from the remote server so the document can render as authored. External web links open in the user's default browser.
+
+If you type an address under Add feed, Openza Reader contacts that website to look for a feed, even if you then cancel. For a feed you add, it contacts the website again when the app is open, about every 30 minutes, to look for new articles. When you open an article for which the feed sends only a headline, a summary or a short text (under 1,500 characters), Openza Reader requests the article's web page, without cookies, to show the whole text. Pictures in an article are requested from their servers, unless remote images are blocked in Settings. The feed list, articles and read marks are kept on this computer only.
 
 Openza Reader does not send Markdown file contents to Openza services.
 

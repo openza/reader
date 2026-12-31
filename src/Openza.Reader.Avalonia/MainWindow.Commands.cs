@@ -18,9 +18,11 @@ public sealed partial class MainWindow
         new("Open a Markdown file", Symbol.FolderOpen, Place.BarLeft, PickFileAsync) { Gesture = "Ctrl+O" },
 
         new("Search", Symbol.Search, Place.BarRight, () => Do(ShowFind)) { Gesture = "Ctrl+F", NeedsDocument = true },
-        new("Open in editor", Symbol.Edit, Place.BarRight, OpenInEditorAsync) { Gesture = "Ctrl+E", NeedsDocument = true },
+        new("Open in editor", Symbol.Edit, Place.BarRight, OpenInEditorAsync) { Gesture = "Ctrl+E", NeedsDocument = true, FileOnly = true },
+        new("Open in browser", Symbol.Globe, Place.BarRight, () => Do(OpenOriginal)) { ArticleOnly = true },
 
-        new("Reload", Symbol.ArrowClockwise, Place.MoreMenu, ReloadAsync) { NeedsDocument = true },
+        new("Reload", Symbol.ArrowClockwise, Place.MoreMenu, ReloadAsync) { NeedsDocument = true, FileOnly = true },
+        new("Add feed", Symbol.Add, Place.MoreMenu, AddFeedAsync),
         new("Settings", Symbol.Settings, Place.MoreMenu, () => Do(ShowSettings)) { LineBefore = true },
         new("About", Symbol.Info, Place.MoreMenu, () => Do(ShowAbout))
     ];
@@ -53,6 +55,11 @@ public sealed partial class MainWindow
         RightCommands.Children.Add(MenuButton("More", Symbol.MoreHorizontal, commands.Where(c => c.Place == Place.MoreMenu).ToList()));
     }
 
+    private bool Offered(AppCommand command) =>
+        (!command.NeedsDocument || DocumentHost.IsVisible)
+        && (!command.FileOnly || _feed is null)
+        && (!command.ArticleOnly || DocumentHost.IsVisible && _article?.Article.Link.Length > 0);
+
     private static Button BarButton(string name, Symbol icon)
     {
         var button = new Button { Content = new SymbolIcon { Symbol = icon, FontSize = 18 } };
@@ -82,7 +89,7 @@ public sealed partial class MainWindow
         {
             foreach (var (command, item) in items)
             {
-                item.IsVisible = !command.NeedsDocument || DocumentHost.IsVisible;
+                item.IsVisible = Offered(command);
             }
         };
         button.Flyout = flyout;
@@ -92,7 +99,7 @@ public sealed partial class MainWindow
     private void UpdateCommandBar()
     {
         foreach (var (command, button) in _barButtons)
-            button.IsVisible = !command.NeedsDocument || DocumentHost.IsVisible;
+            button.IsVisible = Offered(command);
         if (_viewButton is not null) _viewButton.IsVisible = DocumentHost.IsVisible;
         if (_backButton is not null) _backButton.IsVisible = Page.IsVisible;
     }
