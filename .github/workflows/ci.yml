@@ -1,4 +1,4 @@
-# Throwaway: installs Reader and Tasks from the live repository. This branch is never merged.
+# Throwaway: installs Reader from the Snap Store edge channel. This branch is never merged.
 name: Verify live packages
 on:
   push:
@@ -9,26 +9,27 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: The way a user installs, download one file then update from the repository
+      - name: Install from edge and open a file
         run: |
-          docker run --rm ubuntu:24.04 bash -ec '
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update -qq; apt-get install -y -qq ca-certificates curl >/dev/null
-            curl -fsS -o /tmp/r.deb https://packages.openza.org/apt/pool/main/o/openza-reader/openza-reader_1.2.1_amd64.deb
-            apt-get install -y -qq /tmp/r.deb >/dev/null
-            ls /etc/apt/sources.list.d/
-            apt-get update 2>&1 | grep -E "openza|^W|^E"
-            apt-cache policy openza-reader
-          ' 2>&1 | tee /tmp/u.log
-          docker run --rm fedora:latest bash -ec '
-            dnf -y -q install https://packages.openza.org/rpm/x86_64/packages/openza-reader-1.2.1-1.x86_64.rpm >/dev/null
-            ls /etc/yum.repos.d/ | grep openza
-            dnf -y makecache --repo openza-reader
-            dnf -q repoquery --repo openza-reader openza-reader openza-tasks
-          ' 2>&1 | tee /tmp/f.log
+          sudo apt-get update -qq
+          sudo apt-get install -yqq xvfb xauth x11-utils imagemagick >/dev/null
+          sudo snap install openza-reader --edge 2>&1 | tee /tmp/i.log
+          snap list openza-reader | tee -a /tmp/i.log
+          snap connections openza-reader | tee -a /tmp/i.log
+          printf '# Openza Reader from the Snap Store\n\nSome **bold** text.\n\n- one\n- two\n\n## Second heading\n' > "$HOME/sample.md"
+          xvfb-run -a -s '-screen 0 1200x800x24' bash -c '
+            snap run openza-reader "$HOME/sample.md" > /tmp/app.log 2>&1 &
+            app=$!
+            sleep 30
+            import -window root /tmp/shot.png
+            if xwininfo -root -tree | grep -q "sample.md - Openza Reader"; then echo "window title found" >> /tmp/i.log; else echo "window title MISSING" >> /tmp/i.log; fi
+            ps -eo args | grep -c "[W]ebKitWebProcess" | sed "s/^/web processes: /" >> /tmp/i.log
+            kill $app || true
+          '
+          sudo dmesg | grep -i 'apparmor="DENIED".*openza' | tail -n 5 >> /tmp/i.log || true
+          head -c 1500 /tmp/app.log >> /tmp/i.log
       - name: Report
         if: always()
         run: |
-          for f in u f; do tail -n 14 /tmp/$f.log | head -c 3500 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 } END { print "" }' | sed "s/^/::notice title=$f::/"; done
+          tail -n 40 /tmp/i.log | head -c 3800 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 } END { print "" }' | sed "s/^/::notice title=log::/"
+          [ -f /tmp/shot.png ] && convert /tmp/shot.png -resize 720x -quality 45 /tmp/s.jpg && base64 -w0 /tmp/s.jpg | fold -w 3900 | head -n 8 | awk '{print "::notice title=shot" NR "::" $0}'
