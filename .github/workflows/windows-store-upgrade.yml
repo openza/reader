@@ -17,8 +17,8 @@ permissions:
   contents: read
 
 env:
-  # The WinUI release that is live in the Microsoft Store.
-  STORE_BASELINE: 57383711b4922263a1ede20f45f9ef976d81f4d9
+  # The release that is live in the Microsoft Store (1.2.0).
+  STORE_BASELINE: 28a98b2783aa89e09736d4bb45dbad07273c6ea4
 
 jobs:
   store-update:

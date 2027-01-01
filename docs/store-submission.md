@@ -36,7 +36,7 @@ A tester cannot go back to the older version through the Store. A fix needs a hi
 
 - Target: Windows 10 22H2 and Windows 11.
 - Minimum package version: `10.0.19045.0`.
-- Next planned package version: `1.2.0.0`.
+- Next planned package version: `1.3.0.0`.
 - Architecture: x64 for V1.
 - Package type: MSIX built by `scripts/windows/package-msix.ps1`.
 - Store signing: handled by Microsoft Store after submission.
@@ -50,27 +50,30 @@ A tester cannot go back to the older version through the Store. A fix needs a hi
 Short description:
 
 ```text
-A simple Markdown reader for Windows.
+Read Markdown files and follow your favourite websites.
 ```
 
 Description:
 
 ```text
-Openza Reader opens Markdown files as clean, easy-to-read pages.
+Openza Reader is a simple place to read: your Markdown files, and new articles from websites you like.
 
-Open a file from File Explorer or drop it into the window. Jump between headings in the sidebar, search the page, and pick up again from your recent files.
+Follow websites
+Add a website and its new articles arrive in one list. Read them as clean pages, without the clutter around them. If a website sends only a short preview, Reader tries to get the whole article for you. No account is needed, and your list of websites stays on your computer.
 
-Read in a light, dark or sepia theme, and make the text larger or smaller. You can also see the original Markdown, on its own or side by side with the page.
+Read your files
+Open a file from File Explorer or drop it into the window. Jump between headings in the sidebar, search the page, and pick up again from your recent files. Reader never changes your files. When you want to edit one, open it in the editor you already use.
 
-Reader never changes your files. When you want to edit one, open it in the editor you already use.
+Make it comfortable
+Read in a light, dark or sepia theme, and make the text larger or smaller.
 
-It's also careful with files from other people: code hidden in a document doesn't run, links open in your browser, and you choose in Settings whether pictures from the internet are loaded.
+It's also careful with content from other people: hidden code doesn't run, links open in your browser, and you choose in Settings whether pictures from the internet are loaded.
 ```
 
 Keywords:
 
 ```text
-markdown, reader, md, documentation, readme, viewer, openza
+markdown, reader, rss, feeds, news reader, readme, openza
 ```
 
 Support URL:
@@ -114,6 +117,18 @@ Free
 - Confirm TOC, search button, Preview/Raw/Side by side modes, settings persistence, recents, themes, remote image policy, zoom, copy, reload, and external editor actions.
 - Confirm the packaged manifest uses `MinVersion="10.0.19045.0"`.
 - Confirm uninstall removes the app cleanly.
+
+## Store Release Notes For 1.3.0
+
+```text
+You can now follow websites in Openza Reader.
+
+• Add a website and see its new articles in one list
+• Read each article as a clean page
+• When a website sends only a preview, Reader tries to get the whole article
+• See what you have not read yet
+• No account needed. Your list stays on your computer
+```
 
 ## Store Release Notes For 1.2.0
 

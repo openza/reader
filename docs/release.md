@@ -2,20 +2,21 @@
 
 ## Next Release
 
-Openza Reader `1.2.0` moves the app to Avalonia, with the same features as before and a new look.
+Openza Reader `1.3.0` adds following websites through their RSS and Atom feeds.
 
-- Release notes: [release-notes/v1.2.0.md](release-notes/v1.2.0.md)
+- Release notes: [release-notes/v1.3.0.md](release-notes/v1.3.0.md)
+- Store texts: [store-submission.md](store-submission.md)
 - Released to everyone directly (no package flight).
 
-Steps, in order. Do 2 to 5 in one go, because the pushed code shows the security fix before users have it.
+Steps, in order. Publishing steps need the owner's OK.
 
-1. Take new Store screenshots on Windows (1366x768 or larger, made-up documents).
-2. Push the branch and open the pull request. CI builds, tests, and runs the Windows Store update check.
-3. Check the update check's screenshots, then merge.
-4. Download the `unsigned-store-candidate-msix` artifact of the update check.
-5. In Partner Center, upload the package and screenshots, update the description and "What's new" (see [store-submission.md](store-submission.md)), and submit.
-6. When the Store shows 1.2.0, update an installed Reader from the Store and check settings, recent files, double-click and drag from File Explorer.
-7. Tag `v1.2.0` and publish the GitHub release with the release notes.
+1. Merge the version and text changes. CI builds, tests, and runs the Windows Store update check (from the live 1.2.0).
+2. Check on a Windows PC: High Contrast, keyboard use, display scaling, double-click and drag from File Explorer, adding `devblogs.microsoft.com/dotnet` (should give the .NET blog's own feed), two windows, and settings kept after the update. Take the Store screenshots there (1366x768 or larger, made-up content).
+3. Download the `unsigned-store-candidate-msix` artifact of the update check.
+4. In Partner Center, upload the package and screenshots, update the description and "What's new", and submit.
+5. When the Store shows 1.3.0, update an installed Reader and check it opens with its settings and recent files.
+6. Tag `v1.3.0` and publish the GitHub release with the release notes.
+7. Linux: publish the `.deb` and `.rpm` packages to packages.openza.org after checking them. The Snap waits for the Snap Store's review.
 - GitHub Releases are source snapshots and release notes. Microsoft Store remains the trusted install and update channel.
 
 ## V1 Release Bar
