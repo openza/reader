@@ -9,12 +9,12 @@ Openza Reader is a read-only reader for Markdown files and RSS/Atom feeds, built
 | App | Platform | Status |
 | --- | --- | --- |
 | `Openza.Reader.Avalonia` | Windows | The app from Store version 1.2.0 on, shipped as MSIX |
-| `Openza.Reader.Avalonia` | Linux | `.deb` and `.rpm` on `packages.openza.org`; Snap not published yet |
+| `Openza.Reader.Avalonia` | Linux | [Snap Store](https://snapcraft.io/openza-reader), and `.deb` and `.rpm` on `packages.openza.org` |
 | `Openza.Reader` | Windows | The earlier WinUI 3 app (Store versions up to 1.1.x), kept until 1.2.0 is out |
 
 User guide: [openza.org/reader](https://openza.org/reader/)
 
-Install: [Microsoft Store](https://apps.microsoft.com/detail/9NNPMN0JSSW5?hl=en-us&gl=IN)
+Install: [Microsoft Store](https://apps.microsoft.com/detail/9NNPMN0JSSW5?hl=en-us&gl=IN) (Windows), [Snap Store](https://snapcraft.io/openza-reader) (Linux)
 
 Next Store update: `1.2.0` ([release notes](docs/release-notes/v1.2.0.md)).
 
