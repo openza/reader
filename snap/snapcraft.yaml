@@ -1,6 +1,6 @@
 name: openza-reader
 title: Openza Reader
-version: '1.2.1'
+version: '1.3.0'
 summary: Read Markdown files
 description: |
   Openza Reader opens Markdown files as clean, easy-to-read pages.
@@ -61,7 +61,7 @@ parts:
     dotnet-configuration: Release
     dotnet-self-contained: true
     dotnet-properties:
-      Version: '1.2.1'
+      Version: '1.3.0'
       DebugType: None
       DebugSymbols: 'false'
     build-environment:

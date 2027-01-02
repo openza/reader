@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    # Checkout of the release that is live in the Microsoft Store (the WinUI app).
+    # Checkout of the release that is live in the Microsoft Store.
     [Parameter(Mandatory)] [string]$BaselineRoot,
     # Checkout of the update.
     [Parameter(Mandatory)] [string]$CandidateRoot,
@@ -97,12 +97,10 @@ if ($LASTEXITCODE -ne 0) { throw 'The settings probe did not build.' }
 $probe = Join-Path $probeOut 'SettingsProbe.exe'
 
 Write-Host '::group::Build the Store release'
-$baselineOut = Join-Path $work 'baseline-package'
-& dotnet build (Join-Path $BaselineRoot 'src/Openza.Reader/Openza.Reader.csproj') -c Release -p:GenerateAppxPackageOnBuild=true `
-    -p:AppxPackageSigningEnabled=false -p:UapAppxPackageBuildMode=SideloadOnly "-p:AppxPackageDir=$baselineOut\"
-if ($LASTEXITCODE -ne 0) { throw 'The Store release did not build.' }
-$baselinePackage = (Get-ChildItem -LiteralPath $baselineOut -Recurse -Filter 'Openza.Reader*.msix' | Select-Object -First 1).FullName
-if (-not $baselinePackage) { throw 'The Store release build made no package.' }
+$lines = & (Join-Path $BaselineRoot 'scripts/windows/package-msix.ps1') -MakeAppxPath $makeappx 2>&1 | ForEach-Object { "$_" }
+$lines | Out-Host
+$baselinePackage = ($lines | Where-Object { $_ -match '^MSIX: ' } | Select-Object -Last 1) -replace '^MSIX: ', ''
+if (-not $baselinePackage) { throw 'The Store release build printed no package path.' }
 Write-Host '::endgroup::'
 
 Write-Host '::group::Build the update'
